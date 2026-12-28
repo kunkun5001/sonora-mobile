@@ -32,6 +32,7 @@ pub use track_id::TrackId;
 pub mod trouble;
 pub mod universal;
 pub mod vault;
+pub mod waveform;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -1036,6 +1037,14 @@ pub trait Player: Send + Sync {
         _transition: Option<Transition>,
     ) -> Result<()> {
         self.preload(track_id, segue)
+    }
+
+    /// Whether this player mixes a join under a [`Transition`] plan, as
+    /// Sonora's own engine does. A player that sounds through a program of
+    /// its own, as Soloist does, cannot, and a mix preview is refused there
+    /// rather than played unmixed.
+    fn mixes(&self) -> bool {
+        false
     }
 
     /// Takes back what `preload` lined up behind the current track, as when a change of repeat

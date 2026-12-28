@@ -159,11 +159,60 @@ fn read_saved(shelf: Option<&Shelf>, id: &str) -> Result<(Facts, Media)> {
     let (facts, file) = shelf
         .open_pinned(id)
         .context("Spotify track is not downloaded")?;
+    read_kept(facts, file)
+}
+
+/// A kept copy opened from its facts and its sealed bytes, as playback and the waveform
+/// reader both open one.
+fn read_kept(facts: Vec<u8>, file: music::vault::StoredReader) -> Result<(Facts, Media)> {
     let facts: Facts =
         serde_json::from_slice(&facts).context("cannot read Spotify download metadata")?;
     let length = file.length();
     let media = Media::new(file, Some(length), facts.key, facts.format)?;
     Ok((facts, media))
+}
+
+/// How loud a kept track is along its length, read by decrypting the kept
+/// copy with the key sealed beside it, the way playback opens it: a
+/// download, or the cached copy of one that played, which the editor's own
+/// preview leaves behind. A track that was never kept, or whose kept copy
+/// was sealed without its key, has no waveform this way, and none is
+/// fetched for the drawing: asking Spotify for a key and decrypting a
+/// whole track that is not playing is not a drawing's to do.
+pub(crate) struct DownloadedWaveforms;
+
+#[async_trait]
+impl music::features::KeptWaveforms for DownloadedWaveforms {
+    async fn kept_waveform(
+        &self,
+        track_id: &str,
+        vault: Arc<music::vault::Vault>,
+    ) -> Result<Option<Vec<f32>>> {
+        let id = track_id.to_owned();
+        tokio::task::spawn_blocking(move || {
+            let shelf = vault.shelf("spotify");
+            // A download is found whatever the variant, and a cached copy
+            // under the quality it played at, so every quality is asked.
+            let kept = ["vorbis-320", "vorbis-160", "vorbis-96"]
+                .into_iter()
+                .find_map(|variant| shelf.open_kept(&id, variant));
+            let Some((facts, file)) = kept else {
+                return Ok(None);
+            };
+            let Ok((facts, mut media)) = read_kept(facts, file) else {
+                return Ok(None);
+            };
+            if facts.key.is_none() {
+                return Ok(None);
+            }
+            // The audio starts past the header the seek steps over, as in
+            // playback's open.
+            media.seek(SeekFrom::Start(0))?;
+            music::waveform::levels(media, 1800)
+        })
+        .await
+        .context("cannot read the kept waveform")?
+    }
 }
 
 #[async_trait]

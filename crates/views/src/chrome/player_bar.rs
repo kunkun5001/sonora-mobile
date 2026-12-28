@@ -364,7 +364,7 @@ impl PlayerBar {
         // A sheet or menu over the mini player owns the touch, even where it
         // lands on the row behind it; claiming it would eat the sheet's own
         // scroll and taps.
-        if touch && (ui::menu_open(cx) || crate::shared::menus::CardMenu::open(cx)) {
+        if ui::menu_open(cx) || ui::dialog_open() || crate::shared::menus::CardMenu::open(cx) {
             return false;
         }
         // The whole row answers, so the finger may land on the cover, the
@@ -1097,6 +1097,14 @@ impl PlayerBar {
                     })
                     .cursor_pointer()
                     .on_click(cx.listener(|this, _, window, cx| {
+                        // A sheet or menu over the mini player owns the tap,
+                        // even where it lands on the row behind it.
+                        if ui::menu_open(cx)
+                            || ui::dialog_open()
+                            || crate::shared::menus::CardMenu::open(cx)
+                        {
+                            return;
+                        }
                         // The release of a swipe that already opened the player
                         // clicks here too; it is not a tap asking to fold it back.
                         let swiped = this
@@ -1679,7 +1687,14 @@ impl PlayerBar {
         // ground a step lighter than the page when either is off.
         .when_else(
             transparent,
-            |this| this.bar_surface(cx).text_color(theme.popover_foreground),
+            |this| match portrait && theme.transparent {
+                // Over a see-through window the bar's tint would let the desktop
+                // straight through the mini player, past the page it frosts.
+                true => this
+                    .portrait_bar_surface(cx)
+                    .text_color(theme.popover_foreground),
+                false => this.bar_surface(cx).text_color(theme.popover_foreground),
+            },
             |this| match island || portrait {
                 true => this.bg(theme.popover).text_color(theme.popover_foreground),
                 false => this.bg(theme.sidebar),
