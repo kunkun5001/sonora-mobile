@@ -612,7 +612,8 @@ impl MixEditor {
                 .child(
                     Button::new(("mix-chip", prev))
                         .small()
-                        .outline()
+                        .secondary()
+                        .quiet()
                         .icon("icons/blend.svg")
                         .label(label)
                         .selected(saved.is_some())
@@ -2025,7 +2026,7 @@ impl Render for MixEditor {
                     .when(previewing, |row| {
                         row.child(
                             Button::new("mix-preview-stop")
-                                .outline()
+                                .secondary()
                                 .icon("icons/stop.svg")
                                 .label(t!("mix-preview-stop"))
                                 .on_click(cx.listener(|this, _, _, cx| this.stop_preview(cx))),
