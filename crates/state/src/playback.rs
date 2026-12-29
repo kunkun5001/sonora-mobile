@@ -69,10 +69,11 @@ enum Intent {
     Pause,
 }
 
+use crate::mix_transitions::{MixPairs, MixTransition, MixTransitions, scope as mix_scope};
 use crate::on_air::OnAir;
 use crate::queue::{Queue, QueuePlacement};
-use crate::mix_transitions::{MixPairs, MixTransition, MixTransitions, scope as mix_scope};
 use crate::seeking::{Grasp, Place, Scrub, Sought};
+use crate::track_bpm::{TrackBpm, TrackBpmStore, TrackBpms, beat_aligned};
 use crate::{
     AppSettings, Devices, Elsewhere, Equalizer, Io, Network, Outcome, QueueKind, QueuePosition,
     Session, SessionEvent, SessionState, Shelf, Sonora, Target, Toast, Toasts,
@@ -492,6 +493,11 @@ pub struct Playback {
     preload_failed: Option<(TrackId, Instant)>,
     /// The mix preview borrowing playback, while the editor sounds one.
     mix_preview: Option<MixPreview>,
+    /// The tempos the listener tapped out, in `state.sqlite`.
+    bpm: TrackBpmStore,
+    /// Tapped tempos already read, by the scope and provider they belong
+    /// to, so a join is judged without asking the database each time.
+    bpm_loaded: std::collections::HashMap<(String, String), TrackBpms>,
     transcode: Transcode,
     quality: Quality,
     /// Whether a metered connection lowers the stream level to
@@ -731,13 +737,15 @@ impl Playback {
             gapless,
             crossfade,
             crossfade_seconds,
-            mix: MixTransitions::new(database),
+            mix: MixTransitions::new(database.clone()),
             mix_loaded: None,
             mix_loading: None,
             mix_task: None,
             mix_display: None,
             preload_failed: None,
             mix_preview: None,
+            bpm: TrackBpmStore::new(database),
+            bpm_loaded: std::collections::HashMap::new(),
             transcode,
             quality,
             data_saver,
@@ -2416,6 +2424,12 @@ impl Playback {
         cx: &mut Context<Self>,
     ) -> Option<Transition> {
         self.ensure_mix_loaded(cx);
+        if let Some(current) = self.track.as_ref().and_then(|track| track.id.as_ref()) {
+            self.ensure_bpms(Shelf::of_track(current), cx);
+        }
+        if let Some(next_id) = next.id.as_ref() {
+            self.ensure_bpms(Shelf::of_track(next_id), cx);
+        }
         self.judge_transition(next, next_origin, next_kind, cx)
     }
 
@@ -2486,7 +2500,20 @@ impl Playback {
                             .track
                             .as_ref()
                             .map_or(Duration::ZERO, |track| track.duration);
-                        return applies.then(|| pair.plan_within(from, next.duration));
+                        // a hand-shaped pair keeps its edges; its fade
+                        // still counts in bars where both tempos are known
+                        return applies.then(|| {
+                            beat_aligned(
+                                pair.plan_within(from, next.duration),
+                                self.track
+                                    .as_ref()
+                                    .and_then(|track| self.tempo_of(track, cx)),
+                                self.tempo_of(next, cx),
+                                from,
+                                next.duration,
+                                true,
+                            )
+                        });
                     }
                 }
                 // the playlist's pairs are not in yet, so whether this pair has
@@ -2497,9 +2524,20 @@ impl Playback {
             }
         }
         match self.crossfade && self.repeat(cx) != Repeat::One {
-            true => Some(Transition::crossfade(Duration::from_secs_f32(
-                self.crossfade_seconds,
-            ))),
+            // the always-on crossfade counts its fade in bars and lines
+            // the beats up where both tracks' tempos are known
+            true => Some(beat_aligned(
+                Transition::crossfade(Duration::from_secs_f32(self.crossfade_seconds)),
+                self.track
+                    .as_ref()
+                    .and_then(|track| self.tempo_of(track, cx)),
+                self.tempo_of(next, cx),
+                self.track
+                    .as_ref()
+                    .map_or(Duration::ZERO, |track| track.duration),
+                next.duration,
+                false,
+            )),
             false => None,
         }
     }
@@ -2602,6 +2640,97 @@ impl Playback {
         self.mix_loading = None;
         self.ensure_mix_loaded(cx);
         self.refresh_preload_plan(cx);
+    }
+
+    /// Reads one shelf's tapped tempos into memory, once per account, so
+    /// joins and pages judge from what is held. The table is the
+    /// listener's own measurements, small enough to read where it is
+    /// asked for, the way the mix editor reads its pairs.
+    pub fn ensure_bpms(&mut self, shelf: Shelf, cx: &App) {
+        let Some((scope, provider)) = mix_scope(self.session.read(cx), shelf) else {
+            return;
+        };
+        let key = (scope, provider.to_owned());
+        if self.bpm_loaded.contains_key(&key) {
+            return;
+        }
+        let tempos = self.bpm.load(&key.0, &key.1).unwrap_or_else(|error| {
+            log::warn!("playback: cannot load tapped tempos: {error:#}");
+            TrackBpms::new()
+        });
+        self.bpm_loaded.insert(key, tempos);
+    }
+
+    /// A track's tempo: the one the listener tapped out where they saved
+    /// one, else the provider's own where it gave one.
+    pub fn tempo_of(&self, track: &Track, cx: &App) -> Option<TrackBpm> {
+        if let Some(id) = track.id.as_ref()
+            && let Some((scope, provider)) = mix_scope(self.session.read(cx), Shelf::of_track(id))
+            && let Some(tempo) = self
+                .bpm_loaded
+                .get(&(scope, provider.to_owned()))
+                .and_then(|tempos| tempos.get(&id.to_string()))
+        {
+            return Some(*tempo);
+        }
+        track.meta.bpm.and_then(TrackBpm::provider)
+    }
+
+    /// Saves the tempo the listener tapped out for `track`, so its joins
+    /// count bars and line beats up from here on. Answers whether it
+    /// was kept, which needs an account or a local shelf to keep it under.
+    pub fn save_tapped_bpm(
+        &mut self,
+        track: &Track,
+        tempo: TrackBpm,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(id) = track.id.as_ref() else {
+            return false;
+        };
+        let shelf = Shelf::of_track(id);
+        let Some((scope, provider)) = mix_scope(self.session.read(cx), shelf) else {
+            return false;
+        };
+        if let Err(error) = self.bpm.save(&scope, provider, &id.to_string(), &tempo) {
+            log::warn!("playback: cannot save a tapped tempo: {error:#}");
+            return false;
+        }
+        self.ensure_bpms(shelf, cx);
+        if let Some(tempos) = self.bpm_loaded.get_mut(&(scope, provider.to_owned())) {
+            tempos.insert(id.to_string(), tempo);
+        }
+        self.refresh_preload_plan(cx);
+        cx.notify();
+        true
+    }
+
+    /// Forgets the tempo tapped out for `track`, so the provider's own
+    /// stands again. Answers whether there was one to forget.
+    pub fn delete_tapped_bpm(&mut self, track: &Track, cx: &mut Context<Self>) -> bool {
+        let Some(id) = track.id.as_ref() else {
+            return false;
+        };
+        let shelf = Shelf::of_track(id);
+        let Some((scope, provider)) = mix_scope(self.session.read(cx), shelf) else {
+            return false;
+        };
+        self.ensure_bpms(shelf, cx);
+        let held = self
+            .bpm_loaded
+            .get_mut(&(scope.clone(), provider.to_owned()))
+            .and_then(|tempos| tempos.remove(&id.to_string()))
+            .is_some();
+        if !held {
+            return false;
+        }
+        if let Err(error) = self.bpm.delete(&scope, provider, &id.to_string()) {
+            log::warn!("playback: cannot forget a tapped tempo: {error:#}");
+            return false;
+        }
+        self.refresh_preload_plan(cx);
+        cx.notify();
+        true
     }
 
     /// Whether a mix preview is sounding, borrowing playback from whatever

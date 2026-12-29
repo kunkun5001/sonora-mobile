@@ -5,6 +5,7 @@ mod fans;
 mod fine_print;
 mod place;
 mod rail;
+mod tempo;
 mod waveform;
 mod yours;
 
@@ -24,7 +25,7 @@ use music::features::Radio;
 use music::{Lyrics, Track};
 use router::Destination;
 use state::{
-    LyricsState, Origin, Outcome, Peek, Playback, PlaybackState, Shelf, SongDetail,
+    BpmSource, LyricsState, Origin, Outcome, Peek, Playback, PlaybackState, Shelf, SongDetail,
     SongPageChanged, Sonora, Spot, Toasts,
 };
 use ui::{
@@ -39,6 +40,7 @@ use self::fans::FansBoard;
 use self::fine_print::FinePrint;
 use self::place::Place;
 use self::rail::Rail;
+use self::tempo::TempoTap;
 use self::waveform::Waveform;
 use self::yours::Yours;
 use crate::chrome::Chrome;
@@ -92,6 +94,8 @@ pub(crate) struct SongView {
     popovers: Popovers,
     cover_viewer: Entity<CoverViewer>,
     waveform: Entity<Waveform>,
+    /// The tap tempo counter closing the page, over the song on show.
+    tempo: Entity<TempoTap>,
     /// The songs of the open song's album, kept so the list of them is not copied every frame.
     album: Rc<Vec<Track>>,
     me: WeakEntity<Self>,
@@ -138,6 +142,8 @@ impl SongView {
                     .map(|album| album.tracks.clone())
                     .unwrap_or_default(),
             );
+            let shown = detail.read(cx).track().cloned();
+            this.tempo.update(cx, |tempo, cx| tempo.show(shown, cx));
         })
         .detach();
         cx.observe(&detail, |_, _, cx| cx.notify()).detach();
@@ -168,9 +174,13 @@ impl SongView {
         cx.observe(&cover_viewer, |_, _, cx| cx.notify()).detach();
 
         let waveform = cx.new(|cx| Waveform::new(detail.clone(), playback.clone(), cx));
+        let tempo = cx.new(|_| TempoTap::new(playback.clone()));
+        let shown = detail.read(cx).track().cloned();
+        tempo.update(cx, |tempo, cx| tempo.show(shown, cx));
 
         Self {
             waveform,
+            tempo,
             detail,
             playback,
             scrollbar: cx.new(|_| Scrollbar::new(gpui::ScrollHandle::new()).watching(me)),
@@ -802,8 +812,17 @@ impl SongView {
             .fact(
                 "song-fact-tempo",
                 t!("song-tempo"),
-                meta.bpm
-                    .map(|bpm| t!("unit-bpm", value = f64::from(bpm.round()))),
+                self.playback
+                    .read(cx)
+                    .tempo_of(track, cx)
+                    .map(|tempo| match tempo.source {
+                        BpmSource::Tapped => {
+                            t!("song-tempo-tapped", value = tempo.bpm.round())
+                        }
+                        BpmSource::Provider => {
+                            t!("unit-bpm", value = tempo.bpm.round())
+                        }
+                    }),
             )
             .fact("song-fact-language", t!("song-language"), languages)
             .fact(
@@ -1008,6 +1027,7 @@ impl Render for SongView {
                                 .children(listeners)
                                 .children(columns(main, side, wide))
                                 .children(closing)
+                                .child(self.tempo.clone())
                                 .when(!fine_print.is_empty(), |this| this.child(fine_print)),
                         )
                     }),
