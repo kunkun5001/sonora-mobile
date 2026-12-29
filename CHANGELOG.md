@@ -33,6 +33,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The portrait player opens and folds by scrubbing: the move follows the
   finger both ways and decides when it lets go.
 - A sideways portrait swipe previews the track it will skip to.
+- Smart shuffle mixes recommended songs into playlists and your liked songs.
+- Edit a Jellyfin server's address or sign-in, and give it a name.
+- Windows media widgets can toggle shuffle and repeat.
+- Radio stations show unsynced lyrics for the song on air.
+- Last.fm connects in the browser, with no API key or Pro account.
+- Start and join Spotify Jams while Soloist plays Spotify.
+- `sonora current` shows the codec, sample rate, transcoding and output device.
+- Discord shows the exact release cover for local files with MusicBrainz tags.
+- New releases from artists you follow on Tidal, Deezer and SoundCloud.
+- Choose whether Discord's member list shows the status name, artist or title.
+- Equalizer profiles update live when edited outside Sonora.
+- Songs you play on Tidal show in Tidal's Recently played.
+- Romanized lyrics follow the song word by word.
+- Show romanized lyrics as the main line, above the original text.
+- Open your listening history from the Recently played heading on Home.
 
 ### Changed
 
@@ -63,6 +78,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The portrait fullscreen player's bottom row stands a full control tall
   with its ends stepped further in, and its leave button keeps the full
   control size, so the corner buttons are easier to hit.
+- Plain lyrics you scroll yourself stay put until you press follow.
+- The mini player's heart sits beside its close button.
+- Quick picks made from your library include albums and new songs.
+- Home opens with Recently played and New releases on every service.
+- The Korean translation is complete again.
 
 ### Fixed
 
@@ -129,6 +149,78 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Scrubbing the portrait player no longer jumps or trails the finger on release.
 - Android's system theme follows the device's dark or light mode.
 - The portrait player's bottom buttons clear the screen's rounded corners.
+- What others share can no longer reach your local network or files.
+- What others share stays off your network behind a proxy and after restarts.
+- Importing a playlist on Windows no longer contacts network shares it names, unless your music is there.
+- Apple Music songs that stopped playing after an earlier play work again.
+- Clearing the queue stops its radio or station from refilling.
+- Output devices stay listed while Direct to hardware holds a DAC on Linux.
+- Plain lyrics scroll smoothly instead of a pixel at a time.
+- Stay awake while playing keeps Linux Mint and MATE from suspending.
+- Soloist no longer stutters in a loop after sleep or a network change.
+- Touchpad volume swipes turn gently and follow natural scrolling.
+- Touchpad scrolling on Linux is faster, glides further and stops under resting fingers.
+- Screen readers and accessibility tools on Wayland see window bounds.
+- Opening the mini player no longer crashes Sonora on some Macs.
+- Blurred visualizer bars no longer flicker dark along the bottom of the player.
+- Spotify keeps working after the computer wakes from a long sleep.
+- Tidal albums on High and Low quality play without a gap between songs.
+- Symlinked themes load, so Home Manager can manage them.
+- Artist pages list albums and singles together, newest first.
+- Shutting down the computer no longer signs you out of Spotify.
+- Spotify covers in Recently played are sharp.
+
+## [0.55.2] - 2026-12-27
+
+### Added
+
+- Smart shuffle mixes recommended songs into playlists and your liked songs.
+- Edit a Jellyfin server's address or sign-in, and give it a name.
+- Windows media widgets can toggle shuffle and repeat.
+- Radio stations show unsynced lyrics for the song on air.
+- Last.fm connects in the browser, with no API key or Pro account.
+- Start and join Spotify Jams while Soloist plays Spotify.
+- `sonora current` shows the codec, sample rate, transcoding and output device.
+- Discord shows the exact release cover for local files with MusicBrainz tags.
+- New releases from artists you follow on Tidal, Deezer and SoundCloud.
+- Choose whether Discord's member list shows the status name, artist or title.
+- Equalizer profiles update live when edited outside Sonora.
+- Songs you play on Tidal show in Tidal's Recently played.
+- Romanized lyrics follow the song word by word.
+- Show romanized lyrics as the main line, above the original text.
+- Open your listening history from the Recently played heading on Home.
+
+### Changed
+
+- Plain lyrics you scroll yourself stay put until you press follow.
+- The mini player's heart sits beside its close button.
+- Quick picks made from your library include albums and new songs.
+- Home opens with Recently played and New releases on every service.
+- The Korean translation is complete again.
+
+### Fixed
+
+- What others share can no longer reach your local network or files.
+- What others share stays off your network behind a proxy and after restarts.
+- Importing a playlist on Windows no longer contacts network shares it names, unless your music is there.
+- Apple Music songs that stopped playing after an earlier play work again.
+- Clearing the queue stops its radio or station from refilling.
+- Output devices stay listed while Direct to hardware holds a DAC on Linux.
+- Plain lyrics scroll smoothly instead of a pixel at a time.
+- Stay awake while playing keeps Linux Mint and MATE from suspending.
+- Soloist no longer stutters in a loop after sleep or a network change.
+- Touchpad volume swipes turn gently and follow natural scrolling.
+- Touchpad scrolling on Linux is faster, glides further and stops under resting fingers.
+- Screen readers and accessibility tools on Wayland see window bounds.
+- Opening the mini player no longer crashes Sonora on some Macs.
+- Blurred visualizer bars no longer flicker dark along the bottom of the player.
+- Spotify keeps working after the computer wakes from a long sleep.
+- Tidal albums on High and Low quality play without a gap between songs.
+- Symlinked themes load, so Home Manager can manage them.
+- Artist pages list albums and singles together, newest first.
+- Shutting down the computer no longer signs you out of Spotify.
+- Spotify covers in Recently played are sharp.
+
 ## [0.55.1] - 2026-12-20
 
 ### Added
@@ -3444,7 +3536,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Initial release: a native Spotify client with playback, an interactive queue, the saved library,
 search, album, playlist, artist and song pages, context menus and adaptive theming.
 
-[unreleased]: https://github.com/sonorahq/sonora/compare/v0.55.1...HEAD
+[unreleased]: https://github.com/sonorahq/sonora/compare/v0.55.2...HEAD
+[0.55.2]: https://github.com/sonorahq/sonora/compare/v0.55.1...v0.55.2
 [0.55.1]: https://github.com/sonorahq/sonora/compare/v0.55.0...v0.55.1
 [0.55.0]: https://github.com/sonorahq/sonora/compare/v0.54.0...v0.55.0
 [0.54.0]: https://github.com/sonorahq/sonora/compare/v0.53.0...v0.54.0

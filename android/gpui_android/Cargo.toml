@@ -78,22 +78,22 @@ tokio = { version = "1", features = ["rt-multi-thread"] }
 i18n = { path = "../../../sonora-src/crates/i18n", optional = true }
 icons = { path = "../../../sonora-src/crates/icons", optional = true }
 input = { path = "../../../sonora-src/crates/input", optional = true }
-music = { path = "../../../sonora-src/crates/music", optional = true }
+music = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0", optional = true }
 webview = { path = "../../../sonora-src/crates/webview", optional = true }
 router = { path = "../../../sonora-src/crates/router", optional = true }
 state = { path = "../../../sonora-src/crates/state", features = ["bundled-sqlite"], optional = true }
-storage = { path = "../../../sonora-src/crates/storage", optional = true }
+storage = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0", optional = true }
 ui = { path = "../../../sonora-src/crates/ui", optional = true }
 views = { path = "../../../sonora-src/crates/views", optional = true }
 
-spotify = { path = "../../../sonora-src/crates/spotify", optional = true }
-apple = { path = "../../../sonora-src/crates/apple", optional = true }
-youtube = { path = "../../../sonora-src/crates/youtube", optional = true }
-subsonic = { path = "../../../sonora-src/crates/subsonic", optional = true }
-deezer = { path = "../../../sonora-src/crates/deezer", optional = true }
-tidal = { path = "../../../sonora-src/crates/tidal", optional = true }
-jellyfin = { path = "../../../sonora-src/crates/jellyfin", optional = true }
-plex = { path = "../../../sonora-src/crates/plex", optional = true }
-soundcloud = { path = "../../../sonora-src/crates/soundcloud", optional = true }
-local = { path = "../../../sonora-src/crates/local", optional = true }
-lyric-sources = { path = "../../../sonora-src/crates/lyric-sources", optional = true }
+spotify = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0", optional = true }
+apple = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0", optional = true }
+youtube = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0", optional = true }
+subsonic = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0", optional = true }
+deezer = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0", optional = true }
+tidal = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0", optional = true }
+jellyfin = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0", optional = true }
+plex = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0", optional = true }
+soundcloud = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0", optional = true }
+local = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0", optional = true }
+lyric-sources = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0", optional = true }
