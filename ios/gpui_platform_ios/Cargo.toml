@@ -16,7 +16,10 @@ crate-type = ["staticlib", "rlib"]
 doctest = false
 
 [features]
-runtime_shaders = ["gpui_platform_apple/runtime_shaders"]
+# gpui_platform_apple dropped its runtime_shaders feature in the gpui rev
+# Sonora now pins; keep the feature name as a no-op so dependents that
+# enable it still resolve.
+runtime_shaders = []
 
 [target.'cfg(target_os = "ios")'.dependencies]
 anyhow.workspace = true
