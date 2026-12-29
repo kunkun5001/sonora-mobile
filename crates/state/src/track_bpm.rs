@@ -369,6 +369,24 @@ mod tests {
     }
 
     #[test]
+    fn taps_after_a_long_quiet_name_the_tempo_again() {
+        // the clock keeps running across the quiet, so the resumed count
+        // is tapped at ever later times and names its tempo like a fresh
+        // count would
+        let mut counter = TapCounter::new();
+        for tap in 0..6 {
+            counter.tap(tap as f64 * 0.5, tap as f64 * 0.5);
+        }
+        for tap in 0..8 {
+            counter.tap(10.0 + tap as f64 * 0.5, 10.25 + tap as f64 * 0.5);
+        }
+        assert_eq!(counter.taps(), 8);
+        let estimate = counter.estimate().unwrap();
+        assert_eq!(estimate.bpm, 120.0);
+        assert_eq!(estimate.phase_secs, Some(0.25));
+    }
+
+    #[test]
     fn rescaling_folds_the_phase_into_the_new_beat() {
         let doubled = rescale(tapped(60.0, 0.75), 2.0).unwrap();
         assert_eq!(doubled.bpm, 120.0);

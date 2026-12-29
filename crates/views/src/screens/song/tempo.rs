@@ -10,7 +10,7 @@ use gpui::prelude::*;
 use gpui::{Context, Entity, Render, Window, div};
 use i18n::t;
 use music::Track;
-use state::{BpmSource, Playback, Shelf, TapCounter, TrackBpm, rescale_bpm};
+use state::{BpmSource, Playback, PlaybackState, Shelf, TapCounter, TrackBpm, rescale_bpm};
 use ui::{ActiveTheme as _, Button, Label, Text};
 
 /// The tap counter standing on a song's page, over whichever song the
@@ -71,15 +71,12 @@ impl TempoTap {
         let (playing, position) = {
             let playback = self.playback.read(cx);
             (
-                playback.track().and_then(|held| held.id.as_ref()) == track.id.as_ref(),
+                playback.track().and_then(|held| held.id.as_ref()) == track.id.as_ref()
+                    && *playback.state() == PlaybackState::Playing,
                 playback.live_position().as_secs_f64(),
             )
         };
         self.counter.tap(at, position);
-        // a count that started over restarts its clock with it
-        if self.counter.taps() == 1 {
-            self.started = Some(now);
-        }
         self.measured = self.counter.estimate().map(|mut tempo| {
             if !playing {
                 tempo.phase_secs = None;
