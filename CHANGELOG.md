@@ -9,6 +9,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Save mobile data, from a switch in playback settings: on a metered
+  connection the stream level drops to a chosen mobile quality and the next
+  track is fetched as late as the join allows. The streaming quality now
+  defaults to Normal instead of Hi-res for new listeners.
 - Crossfade every track into the next, from a switch and a length in playback settings.
 - A playlist pair with a saved mix transition joins by its own fade, curve, offsets and levels.
 - Edit how each playlist track joins the next, with presets and a looping preview.
