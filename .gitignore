@@ -2,7 +2,8 @@
 /result
 /.claude
 /.direnv
-/vendor
+/vendor/*
+!/vendor/rustls-platform-verifier/
 __pycache__/
 /.idea
 /packaging/flatpak/flatpak-repo
