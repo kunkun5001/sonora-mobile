@@ -21,6 +21,7 @@ use crate::motion::{Motion, Motioned as _, Rising as _};
 use crate::scrollbar::Scrollbar;
 use crate::scroller::MiddleScrolling as _;
 use crate::shield::{Shield, swallow_touch};
+use crate::smooth::Smooth as _;
 use crate::theme::ActiveTheme as _;
 
 /// How many covers wide a dialog is.
@@ -561,7 +562,7 @@ impl RenderOnce for Modal {
                     )
                     .flex()
                     .flex_col()
-                    .rounded(match (page, sheet) {
+                    .smooth(match (page, sheet) {
                         (true, _) => Pixels::ZERO,
                         (false, true) => theme.radius,
                         (false, false) => corners(theme.radius),

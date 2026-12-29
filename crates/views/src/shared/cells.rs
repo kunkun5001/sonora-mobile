@@ -12,15 +12,15 @@ use gpui::{
     relative, rems, svg,
 };
 use i18n::t;
-use music::features::AccountPages;
 use music::{ArtistRef, Contributor};
-use router::{Destination, Link as _};
-use state::{Origin, Playback, Shelf, Sonora};
+use router::{Destination, Link};
+use state::{Origin, Playback, Sonora};
 use ui::{
     ActiveTheme as _, Artwork, Avatar, Badge, Cell, ClippedText, InlineLinks, Pinnable, ROW_GROUP,
-    STACKED_LEADING, Tails as _, Text, Theme, clock,
+    STACKED_LEADING, Text, Theme, clock,
 };
 
+use crate::shared::account::{PERSON, contributor_page};
 use crate::shared::ahead::LinkAhead as _;
 use crate::shared::artist_links::ArtistLinks as _;
 use crate::shared::menus::{CardMenu, Item};
@@ -30,11 +30,11 @@ const PLAYING: &str = "icons/music-2.svg";
 const PAUSE: &str = "icons/pause.svg";
 const UNAVAILABLE: &str = "icons/play-off.svg";
 const HOVER_PRELOAD_DELAY: Duration = Duration::from_millis(200);
-const PERSON: &str = "icons/user.svg";
 
 pub(crate) type Tap = Box<dyn Fn(&mut App)>;
 
-pub(crate) const NUMBER: Pixels = px(44.);
+/// The column of row numbers, before the table fits it to its digits.
+pub(crate) const NUMBER: Pixels = px(36.);
 pub(crate) const TRAILING: Pixels = px(72.);
 pub(crate) const DATE: Pixels = px(112.);
 pub(crate) const YEAR: Pixels = px(64.);
@@ -56,6 +56,7 @@ impl RenderOnce for Glyph {
         svg()
             .path(icons::path(self.icon))
             .size(glyph(cx.theme()))
+            .flex_none()
             .text_color(self.color)
     }
 }
@@ -112,7 +113,8 @@ type Start = Box<dyn Fn(&mut Playback, &mut Context<Playback>)>;
 impl IndexCell {
     pub(crate) fn new<F>(cell: &Cell<F>) -> Self {
         Self {
-            base: cell.frame(),
+            // not clipped, since the column is only as wide as its digits and the button is wider
+            base: cell.middle().whitespace_nowrap(),
             row: cell.row,
             place: cell.place,
             playing: None,
@@ -200,6 +202,7 @@ impl RenderOnce for IndexCell {
             Some(false) => dimmed(PAUSE, theme.muted_foreground),
             None => div()
                 .id(("index-number", row))
+                .text_size(theme.text(Text::Small))
                 .text_color(match playable {
                     true => theme.muted_foreground,
                     false => faded,
@@ -235,13 +238,16 @@ impl RenderOnce for IndexCell {
         let preload = preload.map(Rc::<dyn Fn(&mut App)>::from);
         let hover_task = Rc::new(RefCell::new(None::<Task<()>>));
 
-        base.h_full().flex().items_center().justify_center().child(
+        // The number, the glyph and the button all start at the left of the column, under the edge
+        // the page's covers and titles stand on.
+        base.child(
             div()
                 .id(("transport-hit", row))
                 .relative()
                 .flex()
                 .items_center()
-                .justify_center()
+                // keeps its size in a column narrower than it, as a single digit leaves
+                .flex_none()
                 .size(HIT)
                 .when_some(preload.clone(), |this, preload| {
                     let hover_task = hover_task.clone();
@@ -269,7 +275,6 @@ impl RenderOnce for IndexCell {
                         .bottom_0()
                         .flex()
                         .items_center()
-                        .justify_center()
                         .invisible()
                         .group_hover(ROW_GROUP, |style| style.visible())
                         .child(Glyph { icon, color })
@@ -294,20 +299,9 @@ impl RenderOnce for IndexCell {
     }
 }
 
-/// The page of the account `id` on `shelf`'s provider: its artist page where every account is
-/// an artist, its profile otherwise.
-pub(crate) fn account(id: impl Into<SharedString>, shelf: Shelf, cx: &App) -> Destination {
-    let id = id.into();
-    let session = Sonora::global(cx).session.read(cx);
-    match session.features_of(shelf).get::<AccountPages>().as_deref() {
-        Some(AccountPages::Artists) => Destination::Artist(id),
-        Some(AccountPages::Profiles) | None => Destination::User(id),
-    }
-}
-
-/// A cell whose text opens `to` when clicked. With a `menu` item the text hauls that item when
-/// dragged and opens the item's menu when right-clicked, in place of the row's. The rest of the
-/// cell stays the row's.
+/// A cell whose text opens `to` when clicked, or is plain text without a page to open. With a
+/// `menu` item the text hauls that item when dragged and opens the item's menu when
+/// right-clicked, in place of the row's. The rest of the cell stays the row's.
 #[derive(IntoElement)]
 pub(crate) struct LinkCell {
     base: Div,
@@ -315,7 +309,7 @@ pub(crate) struct LinkCell {
     tipped: bool,
     id: &'static str,
     value: SharedString,
-    to: Destination,
+    to: Option<Destination>,
     menu: Option<Item>,
     credit: Option<Arc<Contributor>>,
 }
@@ -325,7 +319,7 @@ impl LinkCell {
         cell: &Cell<F>,
         id: &'static str,
         value: impl Into<SharedString>,
-        to: Destination,
+        to: impl Into<Option<Destination>>,
     ) -> Self {
         Self {
             base: cell.frame(),
@@ -333,7 +327,7 @@ impl LinkCell {
             tipped: cell.tipped,
             id,
             value: value.into(),
-            to,
+            to: to.into(),
             menu: None,
             credit: None,
         }
@@ -344,7 +338,8 @@ impl LinkCell {
         self
     }
 
-    /// Puts the face of whoever added the row before the text, linked to their page.
+    /// Puts the face of whoever added the row before the text, linked to their page where they
+    /// have one.
     pub(crate) fn credit(mut self, added: Arc<Contributor>) -> Self {
         self.credit = Some(added);
         self
@@ -358,17 +353,23 @@ impl Styled for LinkCell {
 }
 
 impl RenderOnce for LinkCell {
-    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let value = self.value;
         let menu = self.menu;
         let text = div()
             .id((self.id, self.row))
             .min_w_0()
-            .truncate()
-            .role(Role::Link)
-            .aria_label(value.clone())
-            .hover(|style| style.underline())
-            .link_ahead(self.to)
+            .map(|this| match self.to {
+                Some(to) => this
+                    .role(Role::Link)
+                    .aria_label(value.clone())
+                    .hover(|style| style.underline())
+                    .link_ahead(to),
+                // a cell without text stays out of the tree
+                None => this.when(!value.is_empty(), |this| {
+                    this.role(Role::Label).aria_value(value.clone())
+                }),
+            })
             .when_some(menu.as_ref().and_then(Item::pin), Pinnable::pin)
             .when_some(menu, |this, item| {
                 this.on_mouse_down(MouseButton::Right, move |event, window, cx| {
@@ -384,7 +385,7 @@ impl RenderOnce for LinkCell {
             .flex()
             .items_center()
             .when_some(self.credit, |this, added| {
-                this.gap_2().child(portrait(&added, self.row))
+                this.gap_2().child(portrait(&added, self.row, cx))
             })
             .child(text)
     }
@@ -470,7 +471,8 @@ impl TextCell {
         self
     }
 
-    /// Puts the face of whoever added the row before the text, linked to their page.
+    /// Puts the face of whoever added the row before the text, linked to their page where they
+    /// have one.
     pub(crate) fn credit(mut self, added: Arc<Contributor>) -> Self {
         self.credit = Some(added);
         self
@@ -484,7 +486,7 @@ impl Styled for TextCell {
 }
 
 impl RenderOnce for TextCell {
-    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let Self {
             base,
             row,
@@ -501,19 +503,14 @@ impl RenderOnce for TextCell {
                 .flex()
                 .items_center()
                 .gap_2()
-                .child(portrait(&added, row))
-                .child(said(
-                    div().min_w_0().truncate(),
-                    ("credited", row),
-                    value,
-                    tipped,
-                ))
+                .child(portrait(&added, row, cx))
+                .child(said(div().min_w_0(), ("credited", row), value, tipped))
                 .into_any_element(),
             (None, true) => base
                 .flex()
                 .items_center()
                 .gap_1p5()
-                .child(said(div().min_w_0().truncate(), id, value, tipped))
+                .child(said(div().min_w_0(), id, value, tipped))
                 .child(LocalBadge::new(row))
                 .into_any_element(),
             (None, false) => said(base, id, value, tipped),
@@ -700,6 +697,7 @@ impl TitleCell {
 impl RenderOnce for TitleCell {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let row = self.cell.row;
+        let size = cx.theme().text(Text::Body);
         let value = self.value;
         let shown = ClippedText::new("text", value.clone()).quiet(self.cell.tipped);
         let text = div()
@@ -707,8 +705,6 @@ impl RenderOnce for TitleCell {
             .role(Role::Paragraph)
             .aria_label(value.clone())
             .min_w_0()
-            .truncate()
-            .tails()
             .child(
                 match self.subtitle.filter(|(at, _)| value.is_char_boundary(*at)) {
                     Some((at, faint)) => shown.highlights([(at..value.len(), faint)]),
@@ -724,10 +720,12 @@ impl RenderOnce for TitleCell {
                 .w_full()
                 .min_w_0()
                 .h(rems(STACKED_LEADING))
+                .text_size(size)
                 .line_height(relative(STACKED_LEADING)),
             false => self
                 .cell
                 .frame()
+                .text_size(size)
                 .when_some(color, |this, color| this.text_color(color)),
         };
         // In portrait the number column that carried the playing note is gone, so the
@@ -861,14 +859,14 @@ impl RenderOnce for ArtworkCell {
     }
 }
 
-fn portrait(added: &Contributor, row: usize) -> Stateful<Div> {
+/// The face of whoever added the track in `row`, which opens their page where they have one.
+fn portrait(added: &Contributor, row: usize, cx: &App) -> Stateful<Div> {
     div()
         .id(("added-face", row))
-        .role(Role::Link)
+        .role(Role::Image)
         .aria_label(SharedString::from(added.name.clone()))
         .flex_none()
-        .cursor_pointer()
-        .link(Destination::User(added.id.clone().into()))
+        .when_some(contributor_page(added, cx), Link::link)
         .child(
             Artwork::new(added.avatar.clone())
                 .circle()

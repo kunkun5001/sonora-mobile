@@ -223,11 +223,13 @@ impl RenderOnce for SettingsFrame {
                     .fade(
                         Scroller::new(self.id, &self.scrollbar)
                             .main_page()
-                            .bottom_inset(crate::chrome::Chrome::track_bottom(cx)),
+                            .bottom_inset(Chrome::track_bottom(cx))
+                            .foot_room(Chrome::foot_room(Pixels::ZERO, cx)),
                     )
                     .flex()
                     .flex_col()
                     .items_center()
+                    .pb(theme.metrics.inset * 2.)
                     .child(
                         div()
                             .relative()
@@ -237,7 +239,6 @@ impl RenderOnce for SettingsFrame {
                             .flex_none()
                             .w(layout.width)
                             .pt(layout.top)
-                            .pb(theme.metrics.inset * 2.)
                             .child(
                                 title(&self.destination, self.named, self.trailing, cx)
                                     .mb(theme.metrics.inset),
