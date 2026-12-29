@@ -282,11 +282,14 @@ impl PlatformDispatcher for AndroidDispatcher {
         self.timers.push(duration, runnable);
     }
 
-    fn spawn_realtime(&self, f: Box<dyn FnOnce() + Send>) {
-        thread::Builder::new()
-            .name("gpui-android-realtime".to_owned())
-            .spawn(f)
-            .expect("failed to spawn Android realtime thread");
+    fn spawn_dedicated_thread(
+        &self,
+        name: String,
+        _priority: gpui::ThreadPriority,
+        body: Box<dyn FnOnce() + Send>,
+    ) -> anyhow::Result<()> {
+        thread::Builder::new().name(name).spawn(body)?;
+        Ok(())
     }
 }
 

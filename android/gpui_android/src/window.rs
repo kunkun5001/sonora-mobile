@@ -960,11 +960,6 @@ impl PlatformWindow for AndroidWindow {
         self.surface.needs_configure()
     }
 
-    fn map_window(&mut self) -> anyhow::Result<()> {
-        // The surface exists by the time a window does. Nothing to map.
-        Ok(())
-    }
-
     fn show_soft_keyboard(&self) {
         crate::java::set_ime_visible(true);
     }

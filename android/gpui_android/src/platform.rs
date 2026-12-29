@@ -355,15 +355,6 @@ impl Platform for AndroidPlatform {
 
     fn set_dock_menu(&self, _menu: Vec<MenuItem>, _keymap: &Keymap) {}
 
-    fn update_jump_list(
-        &self,
-        _menus: Vec<MenuItem>,
-        _entries: Vec<smallvec::SmallVec<[PathBuf; 2]>>,
-    ) -> gpui::Task<Vec<smallvec::SmallVec<[PathBuf; 2]>>> {
-        // No jump lists on Android; the default impl returns an empty list.
-        gpui::Task::ready(Vec::new())
-    }
-
     fn on_app_menu_action(&self, _callback: Box<dyn FnMut(&dyn Action)>) {}
 
     fn on_will_open_app_menu(&self, _callback: Box<dyn FnMut()>) {}
