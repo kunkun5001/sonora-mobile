@@ -4356,29 +4356,35 @@ impl Playback {
         self.retune(true, cx);
     }
 
-    /// Switches the data saver. The current track reloads at the level the
-    /// switch now asks for, where it stands.
+    /// Switches the data saver. The current track reloads where it stands,
+    /// but only when the switch changes the level actually asked for.
     pub fn set_data_saver(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.data_saver == on {
             return;
         }
+        let asked = self.effective_quality();
         self.data_saver = on;
         self.settings
             .update(cx, |settings, cx| settings.set_data_saver(on, cx));
-        self.retune(true, cx);
+        if self.effective_quality() != asked {
+            self.retune(true, cx);
+        }
     }
 
     /// Changes the stream level asked on a metered connection. The current
-    /// track reloads at the new level where it stands, while the data saver
-    /// is biting.
+    /// track reloads at the new level where it stands, but only when the
+    /// change moves the level actually asked for.
     pub fn set_mobile_quality(&mut self, quality: Quality, cx: &mut Context<Self>) {
         if self.mobile_quality == quality {
             return;
         }
+        let asked = self.effective_quality();
         self.mobile_quality = quality;
         self.settings
             .update(cx, |settings, cx| settings.set_mobile_quality(quality, cx));
-        self.retune(true, cx);
+        if self.effective_quality() != asked {
+            self.retune(true, cx);
+        }
     }
 
     pub fn set_normalisation(&mut self, on: bool, cx: &mut Context<Self>) {

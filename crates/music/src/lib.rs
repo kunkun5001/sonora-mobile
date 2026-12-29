@@ -720,10 +720,10 @@ pub struct Ask {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Quality {
     Low,
-    #[default]
     Normal,
     High,
     Lossless,
+    #[default]
     HiRes,
 }
 

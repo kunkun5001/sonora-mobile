@@ -1162,7 +1162,7 @@ impl Default for Playback {
             crossfade_seconds: 5.0,
             sponsorblock: false,
             skip_ai_music: false,
-            stream_quality: Quality::default().id().to_owned(),
+            stream_quality: Quality::Normal.id().to_owned(),
             data_saver: true,
             mobile_quality: Quality::Low.id().to_owned(),
         }
@@ -1928,7 +1928,7 @@ impl AppSettings {
     /// The stream level asked of a streaming service. A level this build does not know reads as
     /// the default.
     pub fn quality(&self) -> Quality {
-        Quality::from_id(&self.values.playback.stream_quality).unwrap_or_default()
+        Quality::from_id(&self.values.playback.stream_quality).unwrap_or(Quality::Normal)
     }
 
     /// Whether a metered connection lowers the stream level and holds back
