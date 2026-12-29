@@ -76,7 +76,7 @@ pub fn run() {
                     text: "Hello, Android!".into(),
                 })
             })
-            .expect("failed to open the Android window");
+            .detach();
             cx.activate(true);
         });
 
