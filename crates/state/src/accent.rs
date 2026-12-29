@@ -7,6 +7,22 @@ mod system;
 #[cfg(target_os = "windows")]
 #[path = "accent/windows.rs"]
 mod system;
+#[cfg(not(any(
+    target_os = "linux",
+    target_os = "freebsd",
+    target_os = "macos",
+    target_os = "windows"
+)))]
+mod system {
+    use anyhow::Result;
+    use gpui::Hsla;
+
+    /// Android and iOS offer no system accent colour to follow, so this
+    /// reports none and finishes.
+    pub async fn follow(_tell: impl FnMut(Option<Hsla>) -> bool) -> Result<()> {
+        Ok(())
+    }
+}
 
 use gpui::{Context, Hsla, Rgba};
 
