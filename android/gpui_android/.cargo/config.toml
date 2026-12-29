@@ -1,0 +1,53 @@
+# The Android build runs inside the gpui workspace, so the sonora workspace patches
+# have to be repeated here for cargo to pick them up from this package.
+[patch.crates-io]
+# The Android verifier rejects certificates that name no OCSP responder, so Android uses the same
+# webpki and system roots path as Linux. Copied from sonora-core vendor.
+rustls-platform-verifier = { path = "../../../sonora-src/vendor/rustls-platform-verifier" }
+# Symphonia 0.6.1 plus a fix that decodes the 33-bit side channel of 32-bit stereo FLAC. Every
+# Symphonia crate comes from the fork, so the codec traits rodio and Sonora share stay one type.
+symphonia = { git = "https://github.com/sonorahq/Symphonia", rev = "b8600e881fdecd27a77925b7f74119efa8630c3a" }
+symphonia-core = { git = "https://github.com/sonorahq/Symphonia", rev = "b8600e881fdecd27a77925b7f74119efa8630c3a" }
+symphonia-common = { git = "https://github.com/sonorahq/Symphonia", rev = "b8600e881fdecd27a77925b7f74119efa8630c3a" }
+symphonia-metadata = { git = "https://github.com/sonorahq/Symphonia", rev = "b8600e881fdecd27a77925b7f74119efa8630c3a" }
+symphonia-bundle-flac = { git = "https://github.com/sonorahq/Symphonia", rev = "b8600e881fdecd27a77925b7f74119efa8630c3a" }
+symphonia-bundle-mp3 = { git = "https://github.com/sonorahq/Symphonia", rev = "b8600e881fdecd27a77925b7f74119efa8630c3a" }
+symphonia-codec-aac = { git = "https://github.com/sonorahq/Symphonia", rev = "b8600e881fdecd27a77925b7f74119efa8630c3a" }
+symphonia-codec-alac = { git = "https://github.com/sonorahq/Symphonia", rev = "b8600e881fdecd27a77925b7f74119efa8630c3a" }
+symphonia-codec-pcm = { git = "https://github.com/sonorahq/Symphonia", rev = "b8600e881fdecd27a77925b7f74119efa8630c3a" }
+symphonia-codec-vorbis = { git = "https://github.com/sonorahq/Symphonia", rev = "b8600e881fdecd27a77925b7f74119efa8630c3a" }
+symphonia-format-isomp4 = { git = "https://github.com/sonorahq/Symphonia", rev = "b8600e881fdecd27a77925b7f74119efa8630c3a" }
+symphonia-format-mkv = { git = "https://github.com/sonorahq/Symphonia", rev = "b8600e881fdecd27a77925b7f74119efa8630c3a" }
+symphonia-format-ogg = { git = "https://github.com/sonorahq/Symphonia", rev = "b8600e881fdecd27a77925b7f74119efa8630c3a" }
+symphonia-format-riff = { git = "https://github.com/sonorahq/Symphonia", rev = "b8600e881fdecd27a77925b7f74119efa8630c3a" }
+# RustAudio/rodio#920, which moves rodio to Symphonia 0.6, with its seeks fixed to keep the channel
+# order and to end the track when a seek lands past what the demuxer can reach, the cpal stream
+# under a device sink handed out so the PulseAudio stream can be renamed, and a decoder's codec
+# parameters handed out so the signal path can name the codec.
+rodio = { git = "https://github.com/sonorahq/rodio", rev = "5c27c839ddc4eb779536c072a54da579aa7d9755" }
+# cpal 0.18.2 plus RustAudio/cpal#1409, which lets the PulseAudio host name the application and
+# its streams instead of `cpal-pulseaudio-<pid>`, so Discord's screen share and volume mixers see
+# Sonora, a rename of a PulseAudio stream while it plays, and an AVFoundation output on macOS,
+# which Spatialize Stereo needs.
+cpal = { git = "https://github.com/sonorahq/cpal", rev = "1be948b02370287ca34d83690c8f3405826de42e" }
+# pulseaudio 0.3.2 renaming a stream by its channel, which is how servers look it up, rather than
+# its sink-input index, so volume mixers can show the playing song. It also reads the negative
+# sink states pipewire-pulse sends for a sink in error, which otherwise fail the whole device list.
+pulseaudio = { git = "https://github.com/sonorahq/pulseaudio-rs", rev = "76a8baadf81ebe07b3fdef1bf8c67fb243477ca7" }
+opensubsonic = { git = "https://github.com/sonorahq/opensubsonic-rs", rev = "cde9bfc9af236aadf88cc65dceb50b6dab743209" }
+
+[workspace.lints.clippy]
+redundant_clone = "warn"
+needless_collect = "warn"
+dbg_macro = "warn"
+empty_drop = "warn"
+cloned_instead_of_copied = "warn"
+flat_map_option = "warn"
+inefficient_to_string = "warn"
+set_contains_or_insert = "warn"
+branches_sharing_code = "warn"
+collection_is_never_read = "warn"
+large_stack_frames = "warn"
+or_fun_call = "warn"
+large_types_passed_by_value = "warn"
+
