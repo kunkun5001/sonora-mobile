@@ -11,7 +11,7 @@ use i18n::t;
 use music::features::TrackOpensDetails;
 use router::Destination;
 use state::{Playback, QueuePosition, Shelf, Sonora};
-use ui::{ActiveTheme as _, Badge, ClippedText, Perch, Pinnable, Sparkle, Tails as _};
+use ui::{ActiveTheme as _, Badge, ClippedText, Perch, Pinnable, Sparkle};
 
 use crate::shared::ahead::LinkAhead as _;
 use crate::shared::artist_links::ArtistLinks as _;
@@ -52,7 +52,7 @@ pub(crate) fn track_details<V: 'static>(
     mode: DetailsMode,
     open_menu: OpenMenu<V>,
     actions_bounds: Option<Rc<Cell<Bounds<Pixels>>>>,
-    marquee: Option<Pixels>,
+    _marquee: Option<Pixels>,
     cx: &mut Context<V>,
 ) -> gpui::Div {
     let theme = cx.theme();
@@ -88,32 +88,20 @@ pub(crate) fn track_details<V: 'static>(
                         open_menu(this, event.position, window, cx);
                     }),
                 )
-                .map(|this| match marquee {
-                    // The mini player scrolls a title too long for its slot
-                    // sideways instead of ellipsizing it, the way Spotify
-                    // does: the whole line stands inside a clipped box and
-                    // travels left by the offset the bar counted.
-                    Some(offset) => this.flex_1().min_w_0().overflow_hidden().child(
-                        div()
-                            .whitespace_nowrap()
-                            .layer_translate(gpui::point(-offset, Pixels::ZERO))
-                            .child(name),
-                    ),
-                    None => this
-                        .child(ClippedText::new("title", name).perch(Perch::Above))
-                        .min_w_0()
-                        .truncate()
-                        .tails(),
-                })
+                .child(
+                    ClippedText::new("title", name)
+                        .marquee()
+                        .perch(Perch::Above),
+                )
+                .min_w_0()
         }
         None => div()
             .id("now-playing-album")
             .role(Role::Status)
             .aria_label(t!("player-nothing-playing"))
-            .child(t!("player-nothing-playing"))
+            .child(ClippedText::new("title", t!("player-nothing-playing")))
             .min_w_0()
-            .text_color(muted)
-            .truncate(),
+            .text_color(muted),
     };
     let actions = div()
         .id("now-playing-actions")
@@ -223,8 +211,8 @@ pub(crate) fn track_details<V: 'static>(
                     )
                     .text_size(artists)
                     .when(centered, |this| this.justify_center())
-                    .truncate(),
-                ),
+                    .marquee(),
+                )
             },
         )
 }
