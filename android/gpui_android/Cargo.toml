@@ -40,6 +40,8 @@ sonora = [
     "dep:soundcloud",
     "dep:local",
     "dep:lyric-sources",
+    "dep:rodio",
+    "dep:cpal",
 ]
 
 [dependencies]
@@ -67,7 +69,7 @@ ndk-context = "0.1"
 ndk-sys = "0.6"
 jni = "0.21"
 jni022 = { package = "jni", version = "0.22" }
-rustls-platform-verifier = "0.7.1"
+rustls-platform-verifier = { path = "../../../sonora-src/vendor/rustls-platform-verifier" }
 libc.workspace = true
 reqwest13 = { package = "reqwest", version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
@@ -97,3 +99,8 @@ plex = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d
 soundcloud = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0", optional = true }
 local = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0", optional = true }
 lyric-sources = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0", optional = true }
+
+# Pin the same forks the sonora workspace patches in, since this build runs
+# inside the gpui workspace where those patches do not apply.
+rodio = { git = "https://github.com/sonorahq/rodio", rev = "5c27c839ddc4eb779536c072a54da579aa7d9755", optional = true }
+cpal = { git = "https://github.com/sonorahq/cpal", rev = "1be948b02370287ca34d83690c8f3405826de42e", optional = true }
