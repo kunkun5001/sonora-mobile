@@ -65,10 +65,7 @@ jobs:
 
           p = pathlib.Path("gpui/crates/gpui_renderer_wgpu/src/wgpu_context.rs")
           s = p.read_text()
-          cfg = ('    #[cfg(all(\n'
-                 '        not(target_family = "wasm"),\n'
-                 '        any(test, feature = "bench-support", feature = "test-support")\n'
-                 '    ))]\n')
+          cfg = '    #[cfg(all(not(target_family = "wasm"), any(test, feature = "headless-renderer")))]\n'
           assert cfg + "    pub(crate) fn new_headless()" in s, "new_headless anchor"
           s = s.replace(cfg + "    pub(crate) fn new_headless()", "    pub fn new_headless()", 1)
           assert cfg + "    fn create_headless()" in s, "create_headless anchor"
