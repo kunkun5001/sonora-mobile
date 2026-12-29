@@ -2,7 +2,11 @@
 /result
 /.claude
 /.direnv
-/vendor
+# The rustls-platform-verifier patch in Cargo.toml is vendored on purpose;
+# everything else under vendor/ (local sonora-core checkouts) stays out.
+/vendor/*
+!/vendor/rustls-platform-verifier/
+!/vendor/rustls-platform-verifier/**
 __pycache__/
 /.idea
 /packaging/flatpak/flatpak-repo
