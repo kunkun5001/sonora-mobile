@@ -24,7 +24,6 @@ use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
 use std::ptr::NonNull;
 use std::rc::Rc;
-use std::sync::Arc;
 
 use gpui::{
     AnyWindowHandle, Bounds, Capslock, GpuSpecs, Modifiers, Pixels, PlatformDisplay, PlatformInput,
@@ -110,7 +109,7 @@ pub struct AndroidWindow {
     /// Shared GPU device/queue. The context survives surface loss; only the swapchain is
     /// rebuilt when Android destroys and recreates the native window.
     gpu_context: gpui_renderer_wgpu::GpuContext,
-    atlas: Option<Arc<WgpuAtlas>>,
+    atlas: Option<Rc<WgpuAtlas>>,
     renderer: RefCell<Option<WgpuRenderer>>,
     /// Set while a `Choreographer` callback is pending, so frame requests coalesce.
     frame_scheduled: Cell<bool>,
@@ -170,7 +169,7 @@ impl AndroidWindow {
         let gpu_context = Rc::new(RefCell::new(None));
         let atlas = match WgpuContext::new_headless_with_display(Box::new(AndroidDisplaySource)) {
             Ok(context) => {
-                let atlas = Arc::new(WgpuAtlas::from_context(&context));
+                let atlas = Rc::new(WgpuAtlas::from_context(&context));
                 *gpu_context.borrow_mut() = Some(context);
                 Some(atlas)
             }
@@ -524,6 +523,7 @@ impl AndroidWindow {
                 modifiers: Modifiers::default(),
                 touch_phase: gpui::TouchPhase::Moved,
                 source: gpui::ScrollSource::Pointer,
+                inverted: false,
             }));
         }
         self.schedule_frame();
@@ -855,16 +855,16 @@ impl PlatformWindow for AndroidWindow {
 
     // ---- the real work: drawing ---------------------------------------------
 
-    fn draw(&self, scene: &gpui::Scene) {
+    fn draw(&self, scene: &gpui::Scene) -> gpui::DrawOutcome {
         if !self.surface.is_valid() {
             // Android destroyed the surface; the next `surfaceCreated` posts a new frame.
-            return;
+            return gpui::DrawOutcome::Deferred;
         }
 
         self.ensure_renderer();
         let mut renderer = self.renderer.borrow_mut();
         let Some(renderer) = renderer.as_mut() else {
-            return;
+            return gpui::DrawOutcome::Deferred;
         };
 
         if self.surface.needs_configure() {
@@ -872,12 +872,15 @@ impl PlatformWindow for AndroidWindow {
             self.surface.mark_configured();
         }
 
-        if !renderer.draw(scene) {
+        if renderer.draw(scene) {
+            gpui::DrawOutcome::Presented
+        } else {
             log::debug!("wgpu frame did not reach the Android surface");
+            gpui::DrawOutcome::Deferred
         }
     }
 
-    fn sprite_atlas(&self) -> Arc<dyn gpui::PlatformAtlas> {
+    fn sprite_atlas(&self) -> Rc<dyn gpui::PlatformAtlas> {
         self.ensure_renderer();
         if let Some(renderer) = self.renderer.borrow().as_ref() {
             return renderer.sprite_atlas().clone();

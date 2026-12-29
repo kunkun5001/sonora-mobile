@@ -197,17 +197,6 @@ impl Platform for AndroidPlatform {
         // A foreground Activity is already active. Nothing to do.
     }
 
-    fn hide(&self) {
-        // Moving to background is the system's decision, not ours.
-    }
-
-    fn hide_other_apps(&self) {
-        // Not possible on Android.
-    }
-
-    fn unhide_other_apps(&self) {
-        // Not possible on Android.
-    }
 
     // ---- 4. displays ----------------------------------------------------------
 
@@ -379,7 +368,11 @@ impl Platform for AndroidPlatform {
 
     fn on_will_open_app_menu(&self, _callback: Box<dyn FnMut()>) {}
 
-    fn on_validate_app_menu_command(&self, _callback: Box<dyn FnMut(&dyn Action) -> bool>) {}
+    fn on_validate_app_menu_command(
+        &self,
+        _callback: Box<dyn FnMut(&dyn Action) -> Option<gpui::MenuCommandState>>,
+    ) {
+    }
 
     // ---- 9. power -------------------------------------------------------------
 
@@ -391,6 +384,10 @@ impl Platform for AndroidPlatform {
     }
 
     fn on_thermal_state_change(&self, _callback: Box<dyn FnMut()>) {}
+
+    fn prevent_app_nap(&self, _reason: &str) -> gpui::ActivityGuard {
+        gpui::ActivityGuard::noop()
+    }
 
     fn prevent_idle_sleep(&self, _reason: &str) -> gpui::Task<anyhow::Result<gpui::ActivityGuard>> {
         gpui::Task::ready(Ok(gpui::ActivityGuard::noop()))
@@ -438,36 +435,18 @@ impl Platform for AndroidPlatform {
 
     // ---- 12. clipboard -------------------------------------------------------
 
-    fn read_from_clipboard(&self) -> Option<ClipboardItem> {
+    fn read_clipboard(&self, _kind: gpui::ClipboardKind) -> Option<ClipboardItem> {
         // Reading needs a ClipboardManager bridge call; not wired yet. Returning None
         // keeps paste a no-op instead of panicking the UI thread.
         None
     }
 
-    fn write_to_clipboard(&self, item: ClipboardItem) {
+    fn write_clipboard(&self, _kind: gpui::ClipboardKind, item: ClipboardItem) {
         if let Some(text) = item.text() {
             crate::java::set_clipboard(&text);
         }
     }
 
-    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
-    fn read_from_primary(&self) -> Option<ClipboardItem> {
-        // Android has no X11-style primary selection. Clipboard is the only one.
-        self.read_from_clipboard()
-    }
-
-    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
-    fn write_to_primary(&self, item: ClipboardItem) {
-        self.write_to_clipboard(item)
-    }
-
-    #[cfg(target_os = "macos")]
-    fn read_from_find_pasteboard(&self) -> Option<ClipboardItem> {
-        None
-    }
-
-    #[cfg(target_os = "macos")]
-    fn write_to_find_pasteboard(&self, _item: ClipboardItem) {}
 
     // ---- 13. credentials ----------------------------------------------------
 
