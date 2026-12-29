@@ -21,10 +21,8 @@ use gpui::{
     WindowAppearance, WindowBackgroundAppearance, WindowBounds, WindowControlArea, WindowInsets,
     WindowParams, WindowVisibility, px, size,
 };
-use gpui_platform_apple::{
-    main_thread_marker,
-    metal_renderer::{Context as MetalContext, MetalRenderer},
-};
+use gpui_platform_apple::main_thread_marker;
+use gpui_renderer_metal::{Context as MetalContext, MetalRenderer};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, ProtocolObject};
 use objc2::{
@@ -602,6 +600,7 @@ impl IosWindowState {
             position,
             predicted_position: None,
             force: touch_force(touch),
+            timestamp: None,
         };
         if self.long_pressed_touch.get() == Some(id) {
             if matches!(event.phase, TouchPhase::Ended | TouchPhase::Cancelled) {
@@ -686,6 +685,7 @@ impl IosWindowState {
                 position,
                 predicted_position: None,
                 force: None,
+                timestamp: None,
             }));
             callback(PlatformInput::MouseDown(MouseDownEvent {
                 button: MouseButton::Right,
@@ -1164,11 +1164,12 @@ impl PlatformWindow for IosWindow {
         self.appearance_changed_callback.set(callback);
     }
 
-    fn draw(&self, scene: &Scene) {
+    fn draw(&self, scene: &Scene) -> gpui::DrawOutcome {
         self.renderer.lock().draw(scene);
+        gpui::DrawOutcome::Presented
     }
 
-    fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
+    fn sprite_atlas(&self) -> Rc<dyn PlatformAtlas> {
         self.renderer.lock().sprite_atlas().clone()
     }
 

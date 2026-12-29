@@ -77,6 +77,7 @@ impl TouchRouter {
             predicted_position: predicted
                 .map(|(px_, py_)| point(px(px_ / density), px(py_ / density))),
             force,
+            timestamp: None,
         }
     }
 }

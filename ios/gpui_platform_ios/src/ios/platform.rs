@@ -226,18 +226,6 @@ impl Platform for IosPlatform {
         self.dismiss_presented_browser();
     }
 
-    fn hide(&self) {
-        // iOS apps cannot hide themselves
-    }
-
-    fn hide_other_apps(&self) {
-        // Not applicable on iOS
-    }
-
-    fn unhide_other_apps(&self) {
-        // Not applicable on iOS
-    }
-
     fn displays(&self) -> Vec<Rc<dyn PlatformDisplay>> {
         IosDisplay::all()
             .map(|display| Rc::new(display) as Rc<dyn PlatformDisplay>)
@@ -365,6 +353,10 @@ impl Platform for IosPlatform {
 
     fn on_system_sleep(&self, _callback: Box<dyn FnMut()>) {}
 
+    fn prevent_app_nap(&self, _reason: &str) -> gpui::ActivityGuard {
+        gpui::ActivityGuard::noop()
+    }
+
     fn prevent_idle_sleep(&self, _reason: &str) -> Task<Result<gpui::ActivityGuard>> {
         Task::ready(Err(anyhow!(
             "Idle sleep prevention is not implemented for iOS"
@@ -396,7 +388,10 @@ impl Platform for IosPlatform {
         // Not applicable on iOS
     }
 
-    fn on_validate_app_menu_command(&self, _callback: Box<dyn FnMut(&dyn Action) -> bool>) {
+    fn on_validate_app_menu_command(
+        &self,
+        _callback: Box<dyn FnMut(&dyn Action) -> Option<gpui::MenuCommandState>>,
+    ) {
         // Not applicable on iOS
     }
 
@@ -427,14 +422,14 @@ impl Platform for IosPlatform {
         true // iOS always auto-hides scrollbars
     }
 
-    fn write_to_clipboard(&self, item: ClipboardItem) {
+    fn write_clipboard(&self, _kind: gpui::ClipboardKind, item: ClipboardItem) {
         let pasteboard = UIPasteboard::generalPasteboard();
         if let Some(text) = item.text() {
             unsafe { pasteboard.setString(Some(&NSString::from_str(&text))) };
         }
     }
 
-    fn read_from_clipboard(&self) -> Option<ClipboardItem> {
+    fn read_clipboard(&self, _kind: gpui::ClipboardKind) -> Option<ClipboardItem> {
         let pasteboard = UIPasteboard::generalPasteboard();
         Some(ClipboardItem::new_string(
             unsafe { pasteboard.string() }?.to_string(),
