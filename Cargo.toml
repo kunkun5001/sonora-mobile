@@ -1,62 +1,80 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
-exclude = ["vendor"]
+# The crates that moved to sonora-core stay on disk (a snapshot push cannot delete
+# them) but out of the workspace; the git dependencies below are what builds.
+exclude = [
+    "vendor",
+    "crates/apple",
+    "crates/artwork",
+    "crates/deezer",
+    "crates/engine",
+    "crates/jellyfin",
+    "crates/local",
+    "crates/logic",
+    "crates/lyric-sources",
+    "crates/lyrics",
+    "crates/music",
+    "crates/plex",
+    "crates/probe",
+    "crates/scrobble",
+    "crates/soloist",
+    "crates/sound",
+    "crates/soundcloud",
+    "crates/spotify",
+    "crates/spotifyapis",
+    "crates/storage",
+    "crates/subsonic",
+    "crates/tidal",
+    "crates/widevine",
+    "crates/youtube",
+]
 
 [workspace.package]
-version = "0.55.1"
+version = "0.55.2"
 edition = "2024"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/sonorahq/sonora"
 
 [workspace.dependencies]
-num-bigint = "0.5"
-shannon = "0.2"
-tokio-util = { version = "0.7", features = ["codec"] }
-aes = "0.9"
-ctr = "0.10"
-apple = { path = "crates/apple" }
-artwork = { path = "crates/artwork" }
+# The crates every Sonora app shares, all at one revision of sonorahq/sonora-core. Move them together.
+agent = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91" }
+apple = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91" }
+archive = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91" }
+artwork = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91" }
+deezer = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91" }
+jellyfin = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91" }
+local = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91" }
+logic = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91" }
+lyrics = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91" }
+lyric-sources = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91" }
+music = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91" }
+plex = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91" }
+rooms = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91" }
+scrobble = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91" }
+soloist = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91" }
+soundcloud = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91" }
+spotify = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91" }
+storage = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91" }
+subsonic = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91" }
+tidal = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91" }
+youtube = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91" }
+
 cli = { path = "crates/cli" }
-deezer = { path = "crates/deezer" }
 embed = { path = "crates/embed" }
-engine = { path = "crates/engine" }
 i18n = { path = "crates/i18n" }
 icons = { path = "crates/icons" }
 input = { path = "crates/input" }
-jellyfin = { path = "crates/jellyfin" }
-local = { path = "crates/local" }
-logic = { path = "crates/logic" }
-lyric-sources = { path = "crates/lyric-sources" }
-lyrics = { path = "crates/lyrics" }
-music = { path = "crates/music" }
-plex = { path = "crates/plex" }
 router = { path = "crates/router" }
-scrobble = { path = "crates/scrobble" }
-soloist = { path = "crates/soloist" }
-soundcloud = { path = "crates/soundcloud" }
-sound = { path = "crates/sound" }
-spotify = { path = "crates/spotify" }
-spotifyapis = { path = "crates/spotifyapis" }
 state = { path = "crates/state" }
-storage = { path = "crates/storage" }
-subsonic = { path = "crates/subsonic" }
-tidal = { path = "crates/tidal" }
 ui = { path = "crates/ui" }
 views = { path = "crates/views" }
 webview = { path = "crates/webview" }
-widevine = { path = "crates/widevine" }
-youtube = { path = "crates/youtube" }
 
-alsa = "0.11"
 anyhow = "1.0"
-ardftsrc = "0.5"
 async-trait = "0.1"
 base64 = "0.23"
-blowfish = "0.10"
 bytes = "1"
-cbc = "0.2"
-cc = "1"
 clap = { version = "4", default-features = false, features = [
     "std",
     "help",
@@ -65,23 +83,18 @@ clap = { version = "4", default-features = false, features = [
     "derive",
 ] }
 clap_complete = "4.6"
-flate2 = "1"
-cpal = "0.18"
 dirs = "7"
 discord-rich-presence = "1.1"
-deunicode = "1.6"
 env_logger = "0.11"
 fastrand = "2.5"
 futures = "0.3"
-gethostname = "1.1"
 fluent-bundle = "0.16"
-gpui = { git = "https://github.com/sonorahq/gpui", rev = "db57a0a9606b454484316940813be1b80ab10b35" }
-gpui_platform = { git = "https://github.com/sonorahq/gpui", rev = "db57a0a9606b454484316940813be1b80ab10b35", features = [
+gpui = { git = "https://github.com/sonorahq/gpui", rev = "062a67c7c66876d08b0ce8c6441edb7645ed9e46" }
+gpui_platform = { git = "https://github.com/sonorahq/gpui", rev = "062a67c7c66876d08b0ce8c6441edb7645ed9e46", features = [
     "font-kit",
     "wayland",
     "x11",
 ] }
-http = "1.5"
 winresource = "0.1"
 x11rb = { version = "0.14", features = ["allow-unsafe-code"] }
 windows = { version = "0.62", features = [
@@ -120,7 +133,6 @@ jiff = { version = "1.0", default-features = false, features = [
     "tzdb-bundle-platform",
     "tzdb-zoneinfo",
 ] }
-kakasi = "0.1"
 ksni = { version = "0.3", default-features = false, features = [
     "async-io",
     "blocking",
@@ -130,21 +142,16 @@ ksni = { version = "0.3", default-features = false, features = [
 # until those releases carry a newer proxy.
 zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
 libc = "0.2"
-lofty = "0.26"
 log = "0.4"
-md-5 = "0.11"
-mdns-sd = "0.22"
 moka = { version = "0.12", features = ["future", "sync"] }
 mpris-server = "0.10"
 notify = "9.0"
 open = "5.4"
-pinyin = { version = "0.11", default-features = false, features = ["with_tone"] }
 block2 = "0.6"
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = [
     "std",
 ] }
-objc2-core-audio = "0.3"
 objc2-web-kit = { version = "0.3", default-features = false, features = [
     "std",
     "block2",
@@ -198,48 +205,16 @@ reqwest = { version = "0.13", default-features = false, features = [
 qrcodegen = "1"
 raw-window-handle = "0.6"
 resvg = { version = "0.49", default-features = false }
-ring = "0.17"
-roxmltree = "0.21"
-# Direct git dep (not only [patch.crates-io]): the Android build root is the gpui
-# workspace, where this workspace's patches are ignored.
-rodio = { git = "https://github.com/sonorahq/rodio", rev = "d746358c795fd905a80ee1a28fca2dce14d5205b", default-features = false, features = [
-    "playback",
-    "experimental",
-] }
-rtrb = "0.4"
 rusqlite = { version = "0.44", features = ["bundled"] }
-# Pinned exactly: a young crate, and the decoder every HE-AAC stream goes through.
-rusty_aac = { version = "=2.3.0", default-features = false }
-rustfft = "6.4"
 rustls = { version = "0.23", default-features = false, features = [
     "ring",
     "std",
 ] }
-rustls-platform-verifier = "0.7"
-webpki-roots = "0.26"
 serde = { version = "1.0", features = ["derive", "rc"] }
 serde_json = { version = "1.0", features = ["raw_value"] }
-serde-saphyr = { version = "3.1", default-features = false, features = [
-    "deserialize",
-] }
-sha1 = "0.11"
 sha2 = "0.11"
-smallvec = { version = "1.16", features = ["union"] }
 souvlaki = "0.9"
 sys-locale = "0.3"
-# `id3v2` lets the probe skip an ID3v2 tag, so an MP3 whose cover art outgrows the 1 MiB
-# probe window still opens.
-# crates-io, not the sonorahq fork: rodio (git) links crates-io symphonia-core, and
-# without [patch] at the gpui build root the two symphonia-core copies split traits.
-symphonia = { version = "0.6.1", default-features = false, features = [
-    "aac",
-    "id3v2",
-    "mkv",
-    "ogg",
-    "isomp4",
-] }
-# The decoder rodio's `symphonia-libopus` feature brings, named so `sound::opus` can wrap it.
-symphonia-adapter-libopus = "0.3"
 tempfile = "3.27"
 toml_edit = "0.25"
 tray-icon = { version = "0.28", default-features = false }
@@ -247,19 +222,6 @@ unic-langid = { version = "0.9", features = ["macros"] }
 unicode-bidi = "0.3"
 unicode-normalization = "0.1"
 unicode-segmentation = "1.13"
-ytmusic = { git = "https://github.com/sonorahq/ytmusic-rs", rev = "f625709" }
-
-percent-encoding = "2.3"
-prost = "0.14"
-prost-types = "0.14"
-pulseaudio = "0.3.2"
-# Without a provider of its own, so reqwest stops compiling aws-lc-rs beside the ring every client
-# uses. The fork's sonora branch adds the feature, which upstream PR #12 (branch tls-features)
-# proposes, several music folders per request and the cover art of radio stations
-# (sonorahq/opensubsonic-rs, branch sonora).
-# Direct git dep for the same Android reason as rodio above: the patch below is
-# ignored when the gpui workspace is the build root.
-opensubsonic = { git = "https://github.com/sonorahq/opensubsonic-rs", rev = "4033840b99116569af71ee5868f5ecc37e22c076", default-features = false, features = ["rustls-no-provider"] }
 tokio = { version = "1.54", features = [
     "rt-multi-thread",
     "net",
@@ -270,21 +232,13 @@ tokio = { version = "1.54", features = [
     "sync",
     "time",
 ] }
-tokio-rustls = { version = "0.26", default-features = false, features = [
-    "ring",
-    "tls12",
-] }
-tokio-tungstenite = { version = "0.30", default-features = false, features = [
-    "connect",
-    "rustls-tls-native-roots",
-    # Android has no filesystem trust store for `rustls-native-certs`, so the native-roots
-    # feature alone makes every wss:// connection fail with "no native root CA certificates
-    # found". The bundled roots keep the session server reachable there; desktops still get
-    # their native roots as well.
-    "rustls-tls-webpki-roots",
-] }
 
+# A patch table reaches only the workspace it is written in, so this repeats the one in
+# sonora-core. Copy it again whenever the revision above moves.
 [patch.crates-io]
+# The Android verifier rejects certificates that name no OCSP responder, so Android uses the same
+# webpki and system roots path as Linux. Copied from sonora-core vendor.
+rustls-platform-verifier = { path = "vendor/rustls-platform-verifier" }
 # Symphonia 0.6.1 plus a fix that decodes the 33-bit side channel of 32-bit stereo FLAC. Every
 # Symphonia crate comes from the fork, so the codec traits rodio and Sonora share stay one type.
 symphonia = { git = "https://github.com/sonorahq/Symphonia", rev = "b8600e881fdecd27a77925b7f74119efa8630c3a" }
@@ -302,18 +256,20 @@ symphonia-format-mkv = { git = "https://github.com/sonorahq/Symphonia", rev = "b
 symphonia-format-ogg = { git = "https://github.com/sonorahq/Symphonia", rev = "b8600e881fdecd27a77925b7f74119efa8630c3a" }
 symphonia-format-riff = { git = "https://github.com/sonorahq/Symphonia", rev = "b8600e881fdecd27a77925b7f74119efa8630c3a" }
 # RustAudio/rodio#920, which moves rodio to Symphonia 0.6, with its seeks fixed to keep the channel
-# order and to end the track when a seek lands past what the demuxer can reach, and the cpal stream
-# under a device sink handed out so the PulseAudio stream can be renamed.
-rodio = { git = "https://github.com/sonorahq/rodio", rev = "d746358c795fd905a80ee1a28fca2dce14d5205b" }
+# order and to end the track when a seek lands past what the demuxer can reach, the cpal stream
+# under a device sink handed out so the PulseAudio stream can be renamed, and a decoder's codec
+# parameters handed out so the signal path can name the codec.
+rodio = { git = "https://github.com/sonorahq/rodio", rev = "5c27c839ddc4eb779536c072a54da579aa7d9755" }
 # cpal 0.18.2 plus RustAudio/cpal#1409, which lets the PulseAudio host name the application and
 # its streams instead of `cpal-pulseaudio-<pid>`, so Discord's screen share and volume mixers see
 # Sonora, a rename of a PulseAudio stream while it plays, and an AVFoundation output on macOS,
 # which Spatialize Stereo needs.
 cpal = { git = "https://github.com/sonorahq/cpal", rev = "1be948b02370287ca34d83690c8f3405826de42e" }
 # pulseaudio 0.3.2 renaming a stream by its channel, which is how servers look it up, rather than
-# its sink-input index, so volume mixers can show the playing song.
-pulseaudio = { git = "https://github.com/sonorahq/pulseaudio-rs", rev = "6c8795716b8ef598425c204806064170602f89ab" }
-opensubsonic = { git = "https://github.com/sonorahq/opensubsonic-rs", rev = "4033840b99116569af71ee5868f5ecc37e22c076" }
+# its sink-input index, so volume mixers can show the playing song. It also reads the negative
+# sink states pipewire-pulse sends for a sink in error, which otherwise fail the whole device list.
+pulseaudio = { git = "https://github.com/sonorahq/pulseaudio-rs", rev = "76a8baadf81ebe07b3fdef1bf8c67fb243477ca7" }
+opensubsonic = { git = "https://github.com/sonorahq/opensubsonic-rs", rev = "cde9bfc9af236aadf88cc65dceb50b6dab743209" }
 
 [workspace.lints.clippy]
 redundant_clone = "warn"

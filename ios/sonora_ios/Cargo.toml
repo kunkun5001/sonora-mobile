@@ -31,29 +31,34 @@ objc2-ui-kit.workspace = true
 reqwest13 = { package = "reqwest", version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 tokio = { version = "1", features = ["rt-multi-thread"] }
+# ytmusic depends on the non-bindgen rquickjs-sys build, which has no iOS
+# bindings; core's youtube crate only unifies bindgen on for Android, so it
+# is unified on here instead.
+rquickjs-sys = { version = "=0.15.0", features = ["bindgen"] }
 
-# Sonora itself. These path dependencies live in the separate Sonora
+# Sonora itself. The path dependencies live in the separate Sonora
 # workspace; the iOS workflow checks this repository out as the sonora-src
 # sibling of the gpui workspace and injects this crate into it, the same
-# layout the Android build uses.
+# layout the Android build uses. The crates that moved to sonora-core come
+# from there at the same revision the app workspace pins, as on Android.
 i18n = { path = "../../../sonora-src/crates/i18n" }
 icons = { path = "../../../sonora-src/crates/icons" }
 input = { path = "../../../sonora-src/crates/input" }
-music = { path = "../../../sonora-src/crates/music" }
+music = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0" }
 router = { path = "../../../sonora-src/crates/router" }
 state = { path = "../../../sonora-src/crates/state", features = ["bundled-sqlite"] }
-storage = { path = "../../../sonora-src/crates/storage" }
+storage = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0" }
 ui = { path = "../../../sonora-src/crates/ui" }
 views = { path = "../../../sonora-src/crates/views" }
 
-spotify = { path = "../../../sonora-src/crates/spotify" }
-apple = { path = "../../../sonora-src/crates/apple" }
-youtube = { path = "../../../sonora-src/crates/youtube" }
-subsonic = { path = "../../../sonora-src/crates/subsonic" }
-deezer = { path = "../../../sonora-src/crates/deezer" }
-tidal = { path = "../../../sonora-src/crates/tidal" }
-jellyfin = { path = "../../../sonora-src/crates/jellyfin" }
-plex = { path = "../../../sonora-src/crates/plex" }
-soundcloud = { path = "../../../sonora-src/crates/soundcloud" }
-local = { path = "../../../sonora-src/crates/local" }
-lyric-sources = { path = "../../../sonora-src/crates/lyric-sources" }
+spotify = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0" }
+apple = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0" }
+youtube = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0" }
+subsonic = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0" }
+deezer = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0" }
+tidal = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0" }
+jellyfin = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0" }
+plex = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0" }
+soundcloud = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0" }
+local = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0" }
+lyric-sources = { git = "https://github.com/kunkun5001/sonora-core", rev = "70e7e5433a25d38835e5057ddb4372f4c6f741b0" }
