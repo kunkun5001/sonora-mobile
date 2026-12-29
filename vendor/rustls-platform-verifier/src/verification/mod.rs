@@ -3,12 +3,14 @@ use std::sync::Arc;
 
 #[cfg(all(
     any(unix, target_arch = "wasm32"),
+    not(target_os = "android"),
     not(target_vendor = "apple"),
 ))]
 mod others;
 
 #[cfg(all(
     any(unix, target_arch = "wasm32"),
+    not(target_os = "android"),
     not(target_vendor = "apple"),
 ))]
 pub use others::Verifier;
@@ -18,6 +20,12 @@ mod apple;
 
 #[cfg(target_vendor = "apple")]
 pub use apple::Verifier;
+
+#[cfg(target_os = "android")]
+pub(crate) mod android;
+
+#[cfg(target_os = "android")]
+pub use android::Verifier;
 
 #[cfg(windows)]
 mod windows;
