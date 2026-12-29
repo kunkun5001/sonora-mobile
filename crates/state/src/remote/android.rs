@@ -45,9 +45,7 @@ impl Controls {
 
     pub fn set_playback(&mut self, state: &PlaybackState, at: Duration) {
         match state {
-            PlaybackState::Playing | PlaybackState::Loading => {
-                self.sink.playback(true, false, at)
-            }
+            PlaybackState::Playing | PlaybackState::Loading => self.sink.playback(true, false, at),
             PlaybackState::Paused => self.sink.playback(false, false, at),
             PlaybackState::Idle | PlaybackState::Failed(_) => self.sink.playback(false, true, at),
         }

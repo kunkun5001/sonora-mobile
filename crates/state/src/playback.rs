@@ -69,7 +69,7 @@ use crate::queue::{Queue, QueuePlacement};
 use serde::{Deserialize, Serialize};
 
 use crate::devices::{collection_of, lined_up, recent_queue};
-use crate::mix_transitions::{MixPairs, MixTransitions, scope as mix_scope};
+use crate::mix_transitions::{MixPairs, MixTransition, MixTransitions, scope as mix_scope};
 use crate::{
     AppSettings, Devices, Elsewhere, Equalizer, Io, Network, Outcome, QueueKind, QueuePosition,
     Session, SessionEvent, SessionState, Shelf, Sonora, Target, Toast, Toasts,
@@ -245,6 +245,79 @@ impl MixShowing {
             false => (self.elapsed.as_secs_f32() / self.fade.as_secs_f32()).clamp(0., 1.),
         }
     }
+}
+
+/// Why a mix transition cannot be previewed here. Each reason is the Fluent
+/// key of the line the editor shows under its preview button.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MixPreviewRefusal {
+    /// Another device has playback, so this app's engine is not the one sounding.
+    Remote,
+    /// The tracks would play through Soloist, which cannot mix a join.
+    Soloist,
+    /// The pair crosses the local and streaming engines, or names a station.
+    CrossEngine,
+    /// A track of the pair cannot play here at all.
+    Unavailable,
+}
+
+impl MixPreviewRefusal {
+    /// The Fluent key of the reason, for the editor to show.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Remote => "mix-preview-remote",
+            Self::Soloist => "mix-preview-soloist",
+            Self::CrossEngine => "mix-preview-cross-engine",
+            Self::Unavailable => "mix-preview-unavailable",
+        }
+    }
+}
+
+/// What playback was doing when a mix preview borrowed it, put back whole
+/// when the preview ends: the queue, the track and where it stood, and the
+/// modes around them. The position is the one at preview start; the preview
+/// does not move it.
+struct SavedPlayback {
+    queue: logic::queue::Order<Origin>,
+    track: Option<Track>,
+    position: Duration,
+    intent: Intent,
+    repeat: Repeat,
+    radio: bool,
+    station: Option<Station>,
+    seeded: Option<TrackId>,
+}
+
+/// A mix preview sounding now: the pair it joins, the plan it joins them by
+/// (the editor's values, saved or not), where in the second track it stops,
+/// and what to put back when it does.
+struct MixPreview {
+    saved: SavedPlayback,
+    from: TrackId,
+    from_track: Track,
+    to: Track,
+    origin: Origin,
+    transition: MixTransition,
+    plan: Transition,
+    /// Where in the outgoing track the preview starts, three seconds
+    /// before its fade.
+    start_at: Duration,
+    stop_at: Duration,
+    /// Whether the preview starts itself over at its end, the way the
+    /// editor loops it while it stands open, instead of handing playback
+    /// back.
+    looping: bool,
+}
+
+/// Where a sounding mix preview stands in its own span: three seconds of
+/// the outgoing track, the fade, then three seconds of the incoming one.
+/// The editor draws its timeline and playhead from this.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MixPreviewProgress {
+    pub elapsed: Duration,
+    pub total: Duration,
+    pub fade_start: Duration,
+    pub fade: Duration,
 }
 
 /// The position shown between the engine's reports. It runs on wall time from `reset` and is
@@ -820,6 +893,8 @@ pub struct Playback {
     /// A track fetched ahead that failed, and when, so it is asked for again
     /// after a pause rather than on every position report.
     preload_failed: Option<(TrackId, Instant)>,
+    /// The mix preview borrowing playback, while the editor sounds one.
+    mix_preview: Option<MixPreview>,
     transcode: Transcode,
     quality: Quality,
     /// Whether tracks that played are cached in `vault`, so playing one again downloads nothing.
@@ -1062,6 +1137,7 @@ impl Playback {
             mix_task: None,
             mix_display: None,
             preload_failed: None,
+            mix_preview: None,
             transcode,
             quality,
             keep_tracks,
@@ -1260,7 +1336,7 @@ impl Playback {
             None => {
                 if let Some(display) = &self.mix_display {
                     let total = display.to.duration;
-                    let at = display.position(self.position);
+                    let at = display.position(self.live_position());
                     return (
                         match total.is_zero() {
                             true => at,
@@ -1273,7 +1349,10 @@ impl Playback {
                     .track
                     .as_ref()
                     .map_or(Duration::ZERO, |track| track.duration);
-                (self.position, self.shown_length(total, cx))
+                // the live clock, not the last report: a bar drawn between
+                // reports glides with it instead of stepping twice a second,
+                // which a wide bar in a landscape window shows plainly
+                (self.live_position(), self.shown_length(total, cx))
             }
         }
     }
@@ -1437,6 +1516,10 @@ impl Playback {
     /// The album or playlist the current track plays inside while the queue follows its own
     /// order. A shuffled queue or a track queued on its own plays outside it.
     fn collection_for(&self, id: &TrackId, cx: &App) -> Option<connect::Collection> {
+        // a preview is this app's alone; no other device follows it into the playlist
+        if self.mix_preview.is_some() {
+            return None;
+        }
         let queue = self.queue.read(cx);
         let current = queue.current()?.id.as_ref() == Some(id);
         if !current || queue.shuffle() || queue.place().is_none() {
@@ -1452,6 +1535,9 @@ impl Playback {
 
     /// Plays a track the user picked, from its start.
     pub fn play(&mut self, track: &Track, cx: &mut Context<Self>) {
+        if self.mix_preview.is_some() {
+            return;
+        }
         self.load_after(track, Start::Pick, cx);
     }
 
@@ -1685,6 +1771,9 @@ impl Playback {
         origin: Option<Origin>,
         cx: &mut Context<Self>,
     ) {
+        if self.mix_preview.is_some() {
+            return;
+        }
         if tracks.get(index).is_some_and(|track| !track.playable) {
             return;
         }
@@ -1862,6 +1951,9 @@ impl Playback {
         placement: QueuePlacement,
         cx: &mut Context<Self>,
     ) {
+        if self.mix_preview.is_some() {
+            return;
+        }
         let count = tracks.len();
         let named = match tracks.as_slice() {
             [only] => Some((only.name.clone(), song_target(only))),
@@ -2621,6 +2713,9 @@ impl Playback {
 
     /// Skips to the next playable track.
     pub fn next(&mut self, cx: &mut Context<Self>) {
+        if self.mix_preview.is_some() {
+            return self.stop_mix_preview(cx);
+        }
         if self.steer_shown(
             |devices, remote, cx| devices.skip_device(&remote.device.id, true, cx),
             cx,
@@ -2804,6 +2899,14 @@ impl Playback {
         {
             return None;
         }
+        // a preview joins its pair by the editor's values, saved or not,
+        // whatever shuffle or repeat the listener had standing
+        if let Some(preview) = &self.mix_preview
+            && preview.from == current
+            && preview.to.id.as_ref() == Some(&next_id)
+        {
+            return Some(preview.plan);
+        }
         let (current_origin, current_kind, queue_current) = {
             let queue = self.queue.read(cx);
             (
@@ -2958,6 +3061,234 @@ impl Playback {
         self.refresh_preload_plan(cx);
     }
 
+    /// Whether a mix preview is sounding, borrowing playback from whatever
+    /// it was doing.
+    pub fn mix_previewing(&self) -> bool {
+        self.mix_preview.is_some()
+    }
+
+    /// Where the sounding preview stands in its span, or `None` while
+    /// none sounds. The outgoing side counts from where the preview
+    /// started in it; the incoming side from three seconds in, where its
+    /// fade began.
+    pub fn mix_preview_progress(&self) -> Option<MixPreviewProgress> {
+        let preview = self.mix_preview.as_ref()?;
+        let lead = Duration::from_secs(3);
+        let total = lead + preview.plan.fade + lead;
+        let current = self.track.as_ref().and_then(|track| track.id.as_ref());
+        let elapsed = if current == Some(&preview.from) {
+            self.live_position().saturating_sub(preview.start_at)
+        } else if current == preview.to.id.as_ref() {
+            lead + self
+                .live_position()
+                .saturating_sub(preview.plan.start_offset)
+        } else {
+            Duration::ZERO
+        };
+        Some(MixPreviewProgress {
+            elapsed: elapsed.min(total),
+            total,
+            fade_start: lead,
+            fade: preview.plan.fade,
+        })
+    }
+
+    /// Starts a looping preview over with the values it already holds,
+    /// against the same saved playback. Answers whether it did, so a
+    /// preview that no longer can sound hands playback back instead.
+    fn restart_mix_preview(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(preview) = &self.mix_preview else {
+            return false;
+        };
+        if !preview.looping {
+            return false;
+        }
+        let (from, to, origin, transition) = (
+            preview.from_track.clone(),
+            preview.to.clone(),
+            preview.origin.clone(),
+            preview.transition,
+        );
+        self.preview_mix(from, to, origin, &transition, true, cx)
+            .is_ok()
+    }
+
+    /// Why the pair cannot be previewed here, or `None` when it can. The
+    /// editor asks before it offers the button, so a refusal is shown rather
+    /// than pressed into.
+    pub fn mix_preview_refusal(
+        &self,
+        from: &Track,
+        to: &Track,
+        cx: &App,
+    ) -> Option<MixPreviewRefusal> {
+        if self.steering(cx).is_some() {
+            return Some(MixPreviewRefusal::Remote);
+        }
+        let (Some(from_id), Some(to_id)) = (from.id.as_ref(), to.id.as_ref()) else {
+            return Some(MixPreviewRefusal::Unavailable);
+        };
+        if from_id.is_station()
+            || to_id.is_station()
+            || from_id.plays_locally() != to_id.plays_locally()
+        {
+            return Some(MixPreviewRefusal::CrossEngine);
+        }
+        if !from.playable
+            || !to.playable
+            || self.unreachable_reason(from, cx).is_some()
+            || self.unreachable_reason(to, cx).is_some()
+        {
+            return Some(MixPreviewRefusal::Unavailable);
+        }
+        match self.engine_for(from_id) {
+            None => Some(MixPreviewRefusal::Unavailable),
+            Some(engine) if !engine.mixes() => Some(MixPreviewRefusal::Soloist),
+            Some(_) => None,
+        }
+    }
+
+    /// Sounds the join from `from` into `to` under `transition`, the
+    /// editor's values whether saved yet or not: the outgoing track from
+    /// three seconds before its fade starts, the incoming one to three
+    /// seconds past where the fade lands. Whatever playback was doing is
+    /// put back whole when the preview ends, is stopped, or the editor
+    /// closes. Pressing preview again while one sounds starts it over with
+    /// the values as they now stand, against the same saved playback.
+    pub fn preview_mix(
+        &mut self,
+        from: Track,
+        to: Track,
+        origin: Origin,
+        transition: &MixTransition,
+        looping: bool,
+        cx: &mut Context<Self>,
+    ) -> Result<(), MixPreviewRefusal> {
+        if let Some(refusal) = self.mix_preview_refusal(&from, &to, cx) {
+            return Err(refusal);
+        }
+        let from_id = from.id.clone().expect("a previewable pair has ids");
+        let plan = transition.plan_within(from.duration, to.duration);
+        let saved = match self.mix_preview.take() {
+            Some(preview) => preview.saved,
+            None => SavedPlayback {
+                queue: self.queue.read(cx).snapshot(),
+                track: self.track.clone(),
+                position: self.live_position(),
+                intent: self.intent,
+                repeat: self.repeat,
+                radio: self.radio,
+                station: self.station.clone(),
+                seeded: self.seeded.clone(),
+            },
+        };
+        self.queue.update(cx, |queue, _| queue.hold_saving());
+        // the preview is a pair on its own: no repeat, radio or station
+        // continuation may take it anywhere else, and nothing pending may
+        // land in its queue
+        self.repeat = Repeat::Off;
+        self.radio = false;
+        self.station = None;
+        self.seeded = None;
+        self.fetch = None;
+        self.sought = None;
+        self.suggest = None;
+        self.topping = None;
+        self.preloaded = None;
+        let lead = plan.end_trim + plan.fade + Duration::from_secs(3);
+        let at = from.duration.saturating_sub(lead);
+        self.mix_preview = Some(MixPreview {
+            saved,
+            from: from_id,
+            from_track: from.clone(),
+            to: to.clone(),
+            origin: origin.clone(),
+            transition: *transition,
+            plan,
+            start_at: at,
+            stop_at: plan.start_offset + plan.fade + Duration::from_secs(3),
+            looping,
+        });
+        let started = self.queue.update(cx, |queue, cx| {
+            queue.start(vec![from, to], 0, Some(origin), cx)
+        });
+        let Some(track) = started else {
+            self.stop_mix_preview(cx);
+            return Err(MixPreviewRefusal::Unavailable);
+        };
+        self.load_from(&track, at, Start::Pick, cx);
+        cx.notify();
+        Ok(())
+    }
+
+    /// Ends a mix preview and puts back what it borrowed, at the position
+    /// it stood when the preview started. Does nothing while none sounds.
+    pub fn stop_mix_preview(&mut self, cx: &mut Context<Self>) {
+        let Some(preview) = self.mix_preview.take() else {
+            return;
+        };
+        self.mix_display = None;
+        // Silence the preview's own engine before handing playback back,
+        // whatever the restore below does. Restoring a paused track on the
+        // other engine (or one that cannot be held paused) never touches
+        // this engine, so without this the preview would play on with the
+        // editor closed and no control answering for it: its position and
+        // end reports no longer match the restored track, so nothing would
+        // ever stop or loop it. A pending preview load goes with it, so it
+        // cannot land after the restore either.
+        self.load = None;
+        self.intent = Intent::Pause;
+        if let Some(engine) = self.engine_for(&preview.from) {
+            engine.stop();
+        }
+        let saved = preview.saved;
+        self.repeat = saved.repeat;
+        self.radio = saved.radio;
+        self.station = saved.station;
+        self.seeded = saved.seeded;
+        self.fetch = None;
+        self.sought = None;
+        self.suggest = None;
+        self.topping = None;
+        self.preloaded = None;
+        self.queue.update(cx, |queue, cx| {
+            queue.restore(saved.queue, cx);
+            queue.release_saving(cx);
+        });
+        if let Some(engine) = &self.engine {
+            engine.repeat(self.repeat);
+        }
+        match saved.track {
+            Some(track) if saved.intent == Intent::Play => {
+                self.load_from(&track, saved.position, Start::Pick, cx);
+                self.remember(true, cx);
+            }
+            Some(track) => {
+                self.track = Some(track);
+                self.hold(saved.position, cx);
+                self.remember(true, cx);
+                self.prepare_resume(cx);
+            }
+            None => {
+                if let Some(engine) = self.active_engine() {
+                    engine.stop();
+                }
+                self.track = None;
+                self.state = PlaybackState::Idle;
+                self.intent = Intent::Pause;
+                self.position = Duration::ZERO;
+                self.clock.reset(Duration::ZERO, false);
+                self.resume_at = None;
+                self.resume_ready = false;
+            }
+        }
+        // the queue is the listener's again, so another device sees it so
+        if let Some(engine) = self.active_engine() {
+            self.line_up(engine, cx);
+        }
+        cx.notify();
+    }
+
     pub fn radio(&self) -> bool {
         self.radio
     }
@@ -2975,6 +3306,9 @@ impl Playback {
     }
 
     pub fn toggle_radio(&mut self, cx: &mut Context<Self>) {
+        if self.mix_preview.is_some() {
+            return;
+        }
         self.radio = !self.radio;
         let radio = self.radio;
         self.settings
@@ -3144,6 +3478,9 @@ impl Playback {
 
     /// Switches the repeat mode and remembers it in settings.
     pub fn set_repeat(&mut self, repeat: Repeat, cx: &mut Context<Self>) {
+        if self.mix_preview.is_some() {
+            return;
+        }
         if self.steer(|_| Command::Repeat(repeat), cx) {
             return;
         }
@@ -3167,6 +3504,9 @@ impl Playback {
     /// Tells `engine` what the queue plays after the current track, as far as an edit from
     /// another app reaches, ahead of a load and whenever the queue changes.
     fn line_up(&self, engine: &dyn Player, cx: &App) {
+        if self.mix_preview.is_some() {
+            return;
+        }
         let queue = self.queue.read(cx);
         // the line ends at a song the provider cannot play, such as a local file, which another
         // engine plays in between
@@ -3219,6 +3559,9 @@ impl Playback {
 
     /// Turns shuffle on or off, on the other device when one has playback.
     pub fn set_shuffle(&mut self, on: bool, cx: &mut Context<Self>) {
+        if self.mix_preview.is_some() {
+            return;
+        }
         if self.steer(|_| Command::Shuffle(on), cx) {
             return;
         }
@@ -3476,6 +3819,9 @@ impl Playback {
     }
 
     pub fn previous(&mut self, cx: &mut Context<Self>) {
+        if self.mix_preview.is_some() {
+            return self.stop_mix_preview(cx);
+        }
         if self.steer_shown(
             |devices, remote, cx| {
                 let state = &remote.state;
@@ -3507,6 +3853,9 @@ impl Playback {
     /// the track before, wherever in this one the listener stands. With
     /// nothing before it, it does nothing rather than seek to the start.
     pub fn previous_track(&mut self, cx: &mut Context<Self>) {
+        if self.mix_preview.is_some() {
+            return self.stop_mix_preview(cx);
+        }
         if self.steer_shown(
             |devices, remote, cx| devices.skip_device(&remote.device.id, false, cx),
             cx,
@@ -3695,6 +4044,10 @@ impl Playback {
 
     /// Writes the position to settings for resuming, every few seconds or when `force`d.
     fn remember(&mut self, force: bool, cx: &mut Context<Self>) {
+        // a preview moves no saved position; the track it borrowed keeps its own
+        if self.mix_preview.is_some() {
+            return;
+        }
         // a station has no place to come back to, so the next launch tunes in afresh
         let position = match self.listen_mode().holds_place() {
             true => self.position,
@@ -3907,6 +4260,9 @@ impl Playback {
             // that belongs to another track
             log::debug!("playback: seek during a mix with nowhere to land, carrying on");
             self.mix_display = Some(display);
+            return;
+        }
+        if self.mix_preview.is_some() {
             return;
         }
         if !self.local {
@@ -4915,6 +5271,23 @@ impl Playback {
                 self.seek_next = None;
             }
         }
+        // a preview that cannot sound hands playback back rather than
+        // moving its queue on or refusing the session over a pair
+        if self.mix_preview.is_some()
+            && matches!(
+                event,
+                BackendEvent::Unavailable { .. }
+                    | BackendEvent::Throttled { .. }
+                    | BackendEvent::Refused
+                    | BackendEvent::Unsubscribed { .. }
+                    | BackendEvent::Blocked
+                    | BackendEvent::SteppedBack { .. }
+            )
+        {
+            log::warn!("playback: mix preview could not play, restoring");
+            self.stop_mix_preview(cx);
+            return;
+        }
         match event {
             // rebuilt or kept before the filters above
             BackendEvent::OutputChanged { .. }
@@ -4954,10 +5327,19 @@ impl Playback {
                 self.throttles = 0;
                 self.position = at;
                 self.clock.reset(at, true);
-                if started {
+                if started && self.mix_preview.is_none() {
                     cx.emit(PlaybackEvent::StartedPlayback);
                 }
                 self.follow_up_seek(cx);
+                // the preview's second track lines up as soon as the first
+                // sounds, so its fetch has the whole lead before the fade
+                if let Some(preview) = &self.mix_preview
+                    && self.track.as_ref().and_then(|track| track.id.as_ref())
+                        == Some(&preview.from)
+                {
+                    let (to, plan) = (preview.to.clone(), preview.plan);
+                    self.preload_internal(&to, true, Some(plan));
+                }
             }
             BackendEvent::Paused { at, .. } => {
                 self.intent = Intent::Pause;
@@ -4967,7 +5349,9 @@ impl Playback {
                 self.position = at;
                 self.clock.reset(at, false);
                 self.remember(true, cx);
-                cx.emit(PlaybackEvent::Paused);
+                if self.mix_preview.is_none() {
+                    cx.emit(PlaybackEvent::Paused);
+                }
                 self.follow_up_seek(cx);
             }
             BackendEvent::Seeked { at, .. } => {
@@ -4975,7 +5359,9 @@ impl Playback {
                 self.position = at;
                 self.clock.reset(at, self.state == PlaybackState::Playing);
                 self.remember(true, cx);
-                cx.emit(PlaybackEvent::Seeked);
+                if self.mix_preview.is_none() {
+                    cx.emit(PlaybackEvent::Seeked);
+                }
                 self.follow_up_seek(cx);
             }
             BackendEvent::Position { at, .. } => {
@@ -4998,6 +5384,18 @@ impl Playback {
                 self.remember(false, cx);
                 self.preload_next(at, cx);
                 self.tick(cx);
+                // the preview stops three seconds past its fade, by the
+                // second track's own position however long it buffered
+                if let Some(preview) = &self.mix_preview
+                    && self.track.as_ref().and_then(|track| track.id.as_ref())
+                        == preview.to.id.as_ref()
+                    && at >= preview.stop_at
+                {
+                    if !self.restart_mix_preview(cx) {
+                        self.stop_mix_preview(cx);
+                    }
+                    return;
+                }
                 // a report that only moves the clock reaches the observers of `ticks` alone
                 if !failed {
                     return;
@@ -5059,12 +5457,24 @@ impl Playback {
             }
             BackendEvent::Ended { .. } => {
                 let ended = self.track.take();
-                self.ends += 1;
+                // the preview's second track ending early ends the preview;
+                // its first track ending is the join itself and moves on
+                if let Some(preview) = &self.mix_preview
+                    && ended.as_ref().and_then(|track| track.id.as_ref()) == preview.to.id.as_ref()
+                {
+                    if !self.restart_mix_preview(cx) {
+                        self.stop_mix_preview(cx);
+                    }
+                    return;
+                }
+                if self.mix_preview.is_none() {
+                    self.ends += 1;
+                    cx.emit(PlaybackEvent::EndedPlayback);
+                }
                 self.state = PlaybackState::Idle;
                 self.position = Duration::ZERO;
                 self.clock.reset(Duration::ZERO, false);
-                cx.emit(PlaybackEvent::EndedPlayback);
-                match self.sleep == Some(Sleep::EndOfTrack) {
+                match self.sleep == Some(Sleep::EndOfTrack) && self.mix_preview.is_none() {
                     true => self.doze(cx),
                     false => self.advance(ended, cx),
                 }

@@ -11,7 +11,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Crossfade every track into the next, from a switch and a length in playback settings.
 - A playlist pair with a saved mix transition joins by its own fade, curve, offsets and levels.
+- Edit how each playlist track joins the next, with presets and a looping preview.
+- The mix editor draws each track's waveform where one can be read, downloaded Spotify tracks included, and dragging a waveform, its 10ms arrows or the whole-track minimap that appears while it is touched shapes the join.
 - While tracks fade into each other, the player already shows the next one.
+- The mix editor reads waveforms for online YouTube Music tracks and for Spotify tracks that have played.
+
 - Sonora can be sideloaded on iPhone as an unsigned IPA (bring-up spike).
 - On Quest, the window transparency setting can show the room behind Sonora.
 - Android and Quest offer the window blur where the platform can blur behind
@@ -32,6 +36,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The mix editor's waveforms stand taller as one continuous shape.
+- The mix editor's preset row starts with none, for a pair with no transition.
+- The mix editor stands its presets and categories the way Spotify's does.
+- Editing a mix transition opens its own screen instead of a sheet.
+- A mix transition's start and end may stand anywhere in their tracks.
 - In portrait, scrolling down folds the title bar, bottom tabs and library
   chips away; scrolling up brings them back.
 - The portrait library chips along the top of the page are larger.
@@ -65,6 +74,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Scrolling inside the members sheet no longer runs the page behind it.
 - The members sheet answers taps and scrolls again: the fullscreen
   player's pull no longer claims presses meant for a dialog over it.
+- On a see-through window, the portrait mini player and bottom tabs keep
+  a frosted ground of their own, so the desktop no longer shows straight
+  through them past the page scrolling underneath.
 - A tap on the empty room between a bottom sheet's or dialog's rows no
   longer reaches the controls behind it, so it cannot seek the track
   under the sheet.
@@ -83,6 +95,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Bottom sheets keep standing as sheets when a window is widened a
   little past square, instead of flipping into small anchored menus; a
   landscape phone too short for a popover gets sheets too.
+- Progress bars and the mix preview playhead glide smoothly in wide
+  landscape windows, instead of stepping twice a second.
+- In the mix editor, sideways and vertical scrolling no longer trade places,
+  its 10ms arrows are larger, stand longer and answer cleanly, and closing it
+  no longer opens another pair behind it.
+- The mix editor's reset answers a tap without scrolling to the foot first.
+- On Android, swiping Sonora out of recents no longer stops playback.
+- Picking a mix preset no longer moves either track's start or end back.
+- Closing the mix transition editor always stops its looping preview and
+  hands playback back, instead of leaving it sounding with no way to stop it.
+- A waveform read out of a track shows where the song rises and falls,
+  instead of standing at full height all along.
+- Tapping behind an open sheet no longer reaches the mini player under it.
+
 - The swipe preview cover rounds its corners like the fullscreen cover.
 - On iPhone the log panel closes again, and no black band stands under the tabs.
 - On iPhone Sonora carries its own icon, and the tab material reaches the
