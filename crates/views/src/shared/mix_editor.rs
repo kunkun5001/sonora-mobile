@@ -12,9 +12,11 @@
 //! no waveform could be read the lanes show the envelope alone. Below the
 //! lanes the screen is laid out the way Spotify's editor lays it out: a
 //! preset row, then one row per category — volume, equalizer, filter,
-//! effects, looping, beat matching — each opening under its row. Only
-//! volume is real so far; the rest stand as rows that say they are not
-//! built yet, rather than controls that pretend to shape the sound.
+//! effects, looping, beat matching — each opening under its row. Volume
+//! shapes the join and beat matching names both tracks' tempos, tapped
+//! out on a song's page where the provider gave none; the rest stand as
+//! rows that say they are not built yet, rather than controls that
+//! pretend to shape the sound.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -31,8 +33,8 @@ use gpui::{
 use i18n::t;
 use music::{Track, TransitionCurve};
 use state::{
-    Detail, Io, MAX_FADE_SECONDS, MAX_GAIN_DB, MIX_PRESETS, MixPairs, MixTransition, MixWaveforms,
-    Origin, Playback, PlaybackState, Shelf, Sonora, mix_scope,
+    BpmSource, Detail, Io, MAX_FADE_SECONDS, MAX_GAIN_DB, MIX_PRESETS, MixPairs, MixTransition,
+    MixWaveforms, Origin, Playback, PlaybackState, Shelf, Sonora, TrackBpm, mix_scope,
 };
 use ui::{
     ActiveTheme as _, Artwork, Button, Label, Modal, ModalFocus, Scrubber, ScrubberState,
@@ -103,11 +105,11 @@ impl DragKind {
 
 /// One category row under the preset row, in the order Spotify's editor
 /// stands them. Volume is the one that shapes the join today — the fade,
-/// the edges, the levels and the curve. The rest are the shape of what
-/// comes later: their rows open to say so, and nothing in them pretends
-/// to change the sound. Beat matching cannot be built on what the
-/// providers hand over at all, since neither BPM nor key comes with a
-/// track, and its row says that instead.
+/// the edges, the levels and the curve. Beat matching names both
+/// tracks' tempos, the provider's own or one tapped out on the song's
+/// page, since a join counts its fade in bars where both are known. The
+/// rest are the shape of what comes later: their rows open to say so,
+/// and nothing in them pretends to change the sound.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Category {
     Volume,
@@ -145,8 +147,7 @@ impl Category {
 
     /// The colour of the bar at the row's head, from the theme the way
     /// Spotify's editor colours each category its own: volume the level
-    /// curve's colour, the rest spread over the theme's status colours,
-    /// and beat matching muted, since it is the one that cannot be had.
+    /// curve's colour, and the rest spread over the theme's status colours.
     fn accent(self, theme: &ui::Theme) -> gpui::Hsla {
         match self {
             Category::Volume => theme.progress_bar,
@@ -290,6 +291,42 @@ impl Field {
             _ => seconds_label(amount),
         }
     }
+}
+
+/// One track's tempo in the beat matching row: its name, and the tempo
+/// standing for it — tapped out, the provider's own, or none yet, which
+/// the song's page can tap out.
+fn tempo_row(id: &'static str, track: &Track, tempo: Option<TrackBpm>, cx: &App) -> AnyElement {
+    let theme = *cx.theme();
+    let value = match tempo {
+        Some(tempo) if tempo.source == BpmSource::Tapped => {
+            t!("song-tempo-tapped", value = tempo.bpm.round())
+        }
+        Some(tempo) => t!("song-tempo-provider", value = tempo.bpm.round()),
+        None => t!("song-tempo-none"),
+    };
+    div()
+        .id(id)
+        .role(Role::Label)
+        .aria_value(SharedString::from(format!("{}: {value}", track.name)))
+        .flex()
+        .items_baseline()
+        .gap_3()
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .child(SharedString::from(track.name.clone())),
+        )
+        .child(
+            div()
+                .flex_none()
+                .text_size(theme.text(Text::Small))
+                .text_color(theme.muted_foreground)
+                .child(value),
+        )
+        .into_any_element()
 }
 
 /// The join a pair with no transition saved against it makes: no fade,
@@ -471,6 +508,18 @@ impl MixEditor {
     /// frame the toggle does. It notifies nothing itself; the caller
     /// redraws, as the page already is when it calls this.
     pub(crate) fn sync(&mut self, cx: &mut Context<Self>) {
+        // the beat matching row names tempos from the tapped store
+        if let Some(id) = self
+            .detail
+            .read(cx)
+            .tracks()
+            .iter()
+            .find_map(|track| track.id.as_ref())
+        {
+            let shelf = Shelf::of_track(id);
+            self.playback
+                .update(cx, |playback, cx| playback.ensure_bpms(shelf, cx));
+        }
         let key = self.current_key(cx);
         if key != self.key {
             self.key = key;
@@ -1689,8 +1738,8 @@ impl MixEditor {
     /// Spotify's editor stands its categories: the category's name at
     /// the head of the row behind its colour, what it currently holds at
     /// the far end, and a chevron for opening it. Volume holds the
-    /// pair's real controls; a category not built yet holds a plain
-    /// word saying so, and beat matching says why it cannot be had.
+    /// pair's real controls and beat matching both tracks' tempos; a
+    /// category not built yet holds a plain word saying so.
     fn category(
         &self,
         category: Category,
@@ -1707,11 +1756,23 @@ impl MixEditor {
         // fade's preset or custom for volume, and for the rest that
         // nothing is built there yet
         let saved = self.editing.as_ref().is_some_and(|editing| editing.saved);
+        let tempos = (
+            self.playback.read(cx).tempo_of(first, cx),
+            self.playback.read(cx).tempo_of(second, cx),
+        );
         let holds = match category {
             Category::Volume if !saved => t!("mix-chip-none"),
             Category::Volume => match value.preset() {
                 Some(preset) => i18n::lookup(preset.key, None),
                 None => t!("mix-chip-custom"),
+            },
+            Category::BeatMatching => match tempos {
+                (Some(from), Some(to)) => t!(
+                    "mix-beat-holds",
+                    from = from.bpm.round(),
+                    to = to.bpm.round()
+                ),
+                _ => t!("song-tempo-none"),
             },
             _ => t!("mix-category-coming"),
         };
@@ -1744,9 +1805,17 @@ impl MixEditor {
             ),
             (Category::BeatMatching, true) => Some(
                 div()
-                    .text_size(theme.text(Text::Small))
-                    .text_color(theme.muted_foreground)
-                    .child(t!("mix-beat-detail"))
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(tempo_row("mix-beat-from", first, tempos.0, cx))
+                    .child(tempo_row("mix-beat-to", second, tempos.1, cx))
+                    .child(
+                        div()
+                            .text_size(theme.text(Text::Small))
+                            .text_color(theme.muted_foreground)
+                            .child(t!("mix-beat-detail")),
+                    )
                     .into_any_element(),
             ),
             (_, true) => Some(
@@ -1786,9 +1855,10 @@ impl MixEditor {
                             .flex_1()
                             .min_w_0()
                             .truncate()
-                            .when(category != Category::Volume, |name| {
-                                name.text_color(theme.muted_foreground)
-                            })
+                            .when(
+                                !matches!(category, Category::Volume | Category::BeatMatching),
+                                |name| name.text_color(theme.muted_foreground),
+                            )
                             .child(name),
                     )
                     .child(

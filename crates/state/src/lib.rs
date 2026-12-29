@@ -57,6 +57,7 @@ mod sponsorblock;
 mod tags;
 mod tally;
 mod toast;
+mod track_bpm;
 mod updates;
 mod usage;
 mod vault;
@@ -155,6 +156,10 @@ pub use sponsorblock::SponsorBlock;
 pub use tags::{TagState, Tags};
 pub use tally::Tally;
 pub use toast::{Outcome, Target, Toast, ToastAction, Toasts};
+pub use track_bpm::{
+    BpmSource, MAX_BPM, MIN_BPM, TapCounter, TrackBpm, TrackBpmStore, TrackBpms, beat_aligned,
+    rescale as rescale_bpm,
+};
 pub use updates::{
     Channel, Release, UpdateState, Updates, commit, start_staged, updates_itself, version,
 };
