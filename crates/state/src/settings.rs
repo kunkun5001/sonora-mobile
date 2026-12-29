@@ -625,6 +625,14 @@ struct Playback {
     /// The stream level asked of a streaming service, by its settings name. A service that does
     /// not serve it plays the nearest one it does.
     stream_quality: String,
+    /// Whether a metered connection (mobile data) lowers the stream level to
+    /// `mobile_quality` and holds back fetching tracks ahead. On by default;
+    /// it only bites where the platform can tell a metered connection apart.
+    data_saver: bool,
+    /// The stream level asked on a metered connection while `data_saver` is
+    /// on, by its settings name. The level asked never rises above
+    /// `stream_quality`, so this only ever lowers it.
+    mobile_quality: String,
 }
 
 /// The `[output]` table: the sound device and how it is opened.
@@ -1155,6 +1163,8 @@ impl Default for Playback {
             sponsorblock: false,
             skip_ai_music: false,
             stream_quality: Quality::default().id().to_owned(),
+            data_saver: true,
+            mobile_quality: Quality::Low.id().to_owned(),
         }
     }
 }
@@ -1916,9 +1926,21 @@ impl AppSettings {
     }
 
     /// The stream level asked of a streaming service. A level this build does not know reads as
-    /// the best.
+    /// the default.
     pub fn quality(&self) -> Quality {
         Quality::from_id(&self.values.playback.stream_quality).unwrap_or_default()
+    }
+
+    /// Whether a metered connection lowers the stream level and holds back
+    /// fetching tracks ahead.
+    pub fn data_saver(&self) -> bool {
+        self.values.playback.data_saver
+    }
+
+    /// The stream level asked on a metered connection while the data saver
+    /// is on. A level this build does not know reads as the default.
+    pub fn mobile_quality(&self) -> Quality {
+        Quality::from_id(&self.values.playback.mobile_quality).unwrap_or(Quality::Low)
     }
 
     pub fn lyrics_enabled(&self) -> bool {
@@ -2783,6 +2805,16 @@ impl AppSettings {
 
     pub fn set_quality(&mut self, quality: Quality, cx: &mut Context<Self>) {
         self.values.playback.stream_quality = quality.id().to_owned();
+        self.schedule_save(cx);
+    }
+
+    pub fn set_data_saver(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.values.playback.data_saver = on;
+        self.schedule_save(cx);
+    }
+
+    pub fn set_mobile_quality(&mut self, quality: Quality, cx: &mut Context<Self>) {
+        self.values.playback.mobile_quality = quality.id().to_owned();
         self.schedule_save(cx);
     }
 

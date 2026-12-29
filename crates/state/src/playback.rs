@@ -494,6 +494,12 @@ pub struct Playback {
     mix_preview: Option<MixPreview>,
     transcode: Transcode,
     quality: Quality,
+    /// Whether a metered connection lowers the stream level to
+    /// `mobile_quality` and holds back fetching tracks ahead.
+    data_saver: bool,
+    /// The stream level asked on a metered connection while `data_saver`
+    /// is on, never above `quality`.
+    mobile_quality: Quality,
     /// Whether tracks that played are cached in `vault`, so playing one again downloads nothing.
     keep_tracks: bool,
     /// How many gigabytes the cache in `vault` may take.
@@ -696,6 +702,8 @@ impl Playback {
         let crossfade_seconds = settings.read(cx).crossfade_seconds();
         let transcode = settings.read(cx).transcode();
         let quality = settings.read(cx).quality();
+        let data_saver = settings.read(cx).data_saver();
+        let mobile_quality = settings.read(cx).mobile_quality();
         let keep_tracks = settings.read(cx).keep_tracks();
         let cache_gb = settings.read(cx).cache_gb();
         let vault = Arc::new(Vault::standard(crate::vault::bytes(cache_gb)));
@@ -732,6 +740,8 @@ impl Playback {
             mix_preview: None,
             transcode,
             quality,
+            data_saver,
+            mobile_quality,
             keep_tracks,
             cache_gb,
             vault,
@@ -2345,9 +2355,18 @@ impl Playback {
             return;
         };
         let transition = self.transition_plan(&next, origin.as_ref(), kind, cx);
-        let lead = transition.map_or(PRELOAD_BEFORE_END, |plan| {
-            (plan.fade + plan.end_trim + TRANSITION_ROOM).max(PRELOAD_BEFORE_END)
-        });
+        // While the data saver bites, the next track is fetched as late as
+        // the join allows, so a skip or a queue change wastes less of it:
+        // a plain join asks three seconds out instead of ten, and a mixed
+        // join keeps its fade and trim but only two seconds of fetch room.
+        let lead = match (self.saving_data(), transition) {
+            (true, Some(plan)) => plan.fade + plan.end_trim + Duration::from_secs(2),
+            (true, None) => Duration::from_secs(3),
+            (false, Some(plan)) => {
+                (plan.fade + plan.end_trim + TRANSITION_ROOM).max(PRELOAD_BEFORE_END)
+            }
+            (false, None) => PRELOAD_BEFORE_END,
+        };
         if duration.saturating_sub(position) > lead {
             return;
         }
@@ -2355,7 +2374,12 @@ impl Playback {
     }
 
     /// Asks the engine to fetch the next track ahead, without lining it up.
+    /// While the data saver bites this fetch waits for `preload_next`, which
+    /// asks as late as the join allows instead of a whole track early.
     fn preload_upcoming(&mut self, cx: &Context<Self>) {
+        if self.saving_data() {
+            return;
+        }
         let Some((next, _, _)) = self.upcoming_selection(cx) else {
             self.preloaded = None;
             return;
@@ -4102,6 +4126,31 @@ impl Playback {
         self.quality
     }
 
+    pub fn data_saver(&self) -> bool {
+        self.data_saver
+    }
+
+    pub fn mobile_quality(&self) -> Quality {
+        self.mobile_quality
+    }
+
+    /// Whether the data saver is biting right now: switched on and the
+    /// connection in use is metered.
+    pub fn saving_data(&self) -> bool {
+        self.data_saver && crate::network::metered()
+    }
+
+    /// The stream level actually asked of a service: `quality`, lowered to
+    /// `mobile_quality` while the data saver bites. Judged when an engine
+    /// starts or retunes, so joining Wi-Fi mid-track lifts the next fetch
+    /// rather than refetching the track playing.
+    pub fn effective_quality(&self) -> Quality {
+        match self.saving_data() {
+            true => self.quality.min(self.mobile_quality),
+            false => self.quality,
+        }
+    }
+
     pub fn keep_tracks(&self) -> bool {
         self.keep_tracks
     }
@@ -4307,6 +4356,31 @@ impl Playback {
         self.retune(true, cx);
     }
 
+    /// Switches the data saver. The current track reloads at the level the
+    /// switch now asks for, where it stands.
+    pub fn set_data_saver(&mut self, on: bool, cx: &mut Context<Self>) {
+        if self.data_saver == on {
+            return;
+        }
+        self.data_saver = on;
+        self.settings
+            .update(cx, |settings, cx| settings.set_data_saver(on, cx));
+        self.retune(true, cx);
+    }
+
+    /// Changes the stream level asked on a metered connection. The current
+    /// track reloads at the new level where it stands, while the data saver
+    /// is biting.
+    pub fn set_mobile_quality(&mut self, quality: Quality, cx: &mut Context<Self>) {
+        if self.mobile_quality == quality {
+            return;
+        }
+        self.mobile_quality = quality;
+        self.settings
+            .update(cx, |settings, cx| settings.set_mobile_quality(quality, cx));
+        self.retune(true, cx);
+    }
+
     pub fn set_normalisation(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.normalisation == on {
             return;
@@ -4355,7 +4429,7 @@ impl Playback {
             normalisation: self.normalisation,
             gapless: self.gapless,
             ask: Ask {
-                quality: self.quality,
+                quality: self.effective_quality(),
                 transcode: self.transcode,
             },
         }

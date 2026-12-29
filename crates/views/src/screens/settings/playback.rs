@@ -59,8 +59,16 @@ impl SettingsView {
         // one level is nothing to choose between, so it is stated in a row rather than offered
         match session.qualities().len() {
             0 => {}
-            1 => groups.push(Group::new("settings-stream-quality").rows([Slot::StreamQuality])),
-            _ => groups.push(Group::new("settings-stream-quality").cards(Slot::StreamQuality)),
+            1 => groups.push(Group::new("settings-stream-quality").rows([
+                Slot::StreamQuality,
+                Slot::DataSaver,
+                Slot::MobileQuality,
+            ])),
+            _ => groups.push(
+                Group::new("settings-stream-quality")
+                    .cards(Slot::StreamQuality)
+                    .rows([Slot::DataSaver, Slot::MobileQuality]),
+            ),
         }
         if features.has::<Transcodes>() {
             groups.push(
@@ -337,6 +345,44 @@ impl SettingsView {
                     }))
             }))
             .into_any_element()
+    }
+
+    /// Whether a metered connection lowers the stream level and holds back
+    /// fetching tracks ahead.
+    pub(super) fn data_saver_row(&self, cx: &mut Context<Self>) -> AnyElement {
+        let on = self.playback.read(cx).data_saver();
+
+        Row::switch(
+            t!("settings-data-saver"),
+            Switch::new("data-saver", on).on_click(cx.listener(move |this, _, _, cx| {
+                this.playback
+                    .update(cx, |playback, cx| playback.set_data_saver(!on, cx));
+            })),
+        )
+        .into_any_element()
+    }
+
+    /// The stream level asked on a metered connection while the data saver
+    /// is on, as chips. It never raises the level above the streaming
+    /// quality chosen above.
+    pub(super) fn mobile_quality_row(&self, cx: &mut Context<Self>) -> AnyElement {
+        let current = self.playback.read(cx).mobile_quality();
+
+        let levels = ui::TabBar::segmented(
+            "mobile-qualities",
+            [Quality::Low, Quality::Normal, Quality::High]
+                .map(|quality| (quality, i18n::lookup(quality_key(quality), None))),
+            current,
+            cx.listener(move |this, quality: &Quality, _, cx| {
+                let quality = *quality;
+                this.playback
+                    .update(cx, |playback, cx| playback.set_mobile_quality(quality, cx));
+                cx.notify();
+            }),
+        )
+        .flex_none();
+
+        Row::tabs(t!("settings-mobile-quality"), levels).into_any_element()
     }
 
     pub(super) fn stream_format_row(&self, cx: &mut Context<Self>) -> AnyElement {

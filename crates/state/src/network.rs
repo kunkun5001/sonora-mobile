@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use gpui::{App, Context, Entity, EventEmitter, Task};
 
 use logic::library::Shelf;
@@ -173,4 +175,92 @@ impl Network {
             }
         }));
     }
+}
+
+/// Whether the connection in use is metered, as mobile data is, so the data
+/// saver can lower the stream level and hold back fetching ahead. The answer
+/// is cached briefly, since it is asked on position reports while a track
+/// plays and the connection kind rarely changes mid-track.
+///
+/// iOS answers through `SCNetworkReachability`: reachable over WWAN (the
+/// cellular interface) counts as metered. That misses an expensive Wi-Fi
+/// hotspot, which `NWPathMonitor`'s `isExpensive` would catch; the reachability
+/// flags are the synchronous answer available without a monitor task.
+///
+/// Android has no answer yet: `ConnectivityManager`'s metered check needs a
+/// JNI bridge this crate does not have, so it reads as unmetered and the data
+/// saver stays inert there until that bridge exists. Every other platform
+/// reads as unmetered too.
+pub fn metered() -> bool {
+    use std::sync::Mutex;
+    use std::time::Instant;
+
+    static CACHE: Mutex<Option<(Instant, bool)>> = Mutex::new(None);
+    let mut cache = CACHE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some((at, answer)) = *cache
+        && at.elapsed() < Duration::from_secs(30)
+    {
+        return answer;
+    }
+    let answer = metered_now();
+    *cache = Some((Instant::now(), answer));
+    answer
+}
+
+#[cfg(target_os = "ios")]
+fn metered_now() -> bool {
+    use std::ffi::c_void;
+
+    #[link(name = "SystemConfiguration", kind = "framework")]
+    unsafe extern "C" {
+        fn SCNetworkReachabilityCreateWithAddress(
+            allocator: *const c_void,
+            address: *const SockaddrIn,
+        ) -> *mut c_void;
+        fn SCNetworkReachabilityGetFlags(target: *const c_void, flags: *mut u32) -> bool;
+        fn CFRelease(cf: *const c_void);
+    }
+
+    #[repr(C)]
+    struct SockaddrIn {
+        sin_len: u8,
+        sin_family: u8,
+        sin_port: u16,
+        sin_addr: u32,
+        sin_zero: [u8; 8],
+    }
+
+    // kSCNetworkReachabilityFlagsReachable and ...IsWWAN (iOS only).
+    const REACHABLE: u32 = 1 << 1;
+    const IS_WWAN: u32 = 1 << 18;
+
+    // The zero address asks about the default route, whichever interface
+    // carries it, rather than about one host.
+    let address = SockaddrIn {
+        sin_len: size_of::<SockaddrIn>() as u8,
+        sin_family: 2, // AF_INET
+        sin_port: 0,
+        sin_addr: 0,
+        sin_zero: [0; 8],
+    };
+    // SAFETY: the address outlives the create call, the flags pointer is a
+    // live local, and the reachability object is released on every path that
+    // created one.
+    unsafe {
+        let target = SCNetworkReachabilityCreateWithAddress(std::ptr::null(), &address);
+        if target.is_null() {
+            return false;
+        }
+        let mut flags = 0u32;
+        let answered = SCNetworkReachabilityGetFlags(target, &mut flags);
+        CFRelease(target);
+        answered && flags & REACHABLE != 0 && flags & IS_WWAN != 0
+    }
+}
+
+#[cfg(not(target_os = "ios"))]
+fn metered_now() -> bool {
+    false
 }
