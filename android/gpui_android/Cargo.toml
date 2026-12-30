@@ -78,22 +78,22 @@ tokio = { version = "1", features = ["rt-multi-thread"] }
 i18n = { path = "../../../sonora-src/crates/i18n", optional = true }
 icons = { path = "../../../sonora-src/crates/icons", optional = true }
 input = { path = "../../../sonora-src/crates/input", optional = true }
-music = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91", optional = true }
+music = { git = "https://github.com/kunkun5001/sonora-core", rev = "aa769aff169d4a9bdb0ff51dfba85f3b838163d1", optional = true }
 webview = { path = "../../../sonora-src/crates/webview", optional = true }
 router = { path = "../../../sonora-src/crates/router", optional = true }
 state = { path = "../../../sonora-src/crates/state", features = ["bundled-sqlite"], optional = true }
-storage = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91", optional = true }
+storage = { git = "https://github.com/kunkun5001/sonora-core", rev = "aa769aff169d4a9bdb0ff51dfba85f3b838163d1", optional = true }
 ui = { path = "../../../sonora-src/crates/ui", optional = true }
 views = { path = "../../../sonora-src/crates/views", optional = true }
 
-spotify = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91", optional = true }
-apple = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91", optional = true }
-youtube = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91", optional = true }
-subsonic = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91", optional = true }
-deezer = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91", optional = true }
-tidal = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91", optional = true }
-jellyfin = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91", optional = true }
-plex = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91", optional = true }
-soundcloud = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91", optional = true }
-local = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91", optional = true }
-lyric-sources = { git = "https://github.com/kunkun5001/sonora-core", rev = "98c16368ddc630368c012d056b837103b8ffca91", optional = true }
+spotify = { git = "https://github.com/kunkun5001/sonora-core", rev = "aa769aff169d4a9bdb0ff51dfba85f3b838163d1", optional = true }
+apple = { git = "https://github.com/kunkun5001/sonora-core", rev = "aa769aff169d4a9bdb0ff51dfba85f3b838163d1", optional = true }
+youtube = { git = "https://github.com/kunkun5001/sonora-core", rev = "aa769aff169d4a9bdb0ff51dfba85f3b838163d1", optional = true }
+subsonic = { git = "https://github.com/kunkun5001/sonora-core", rev = "aa769aff169d4a9bdb0ff51dfba85f3b838163d1", optional = true }
+deezer = { git = "https://github.com/kunkun5001/sonora-core", rev = "aa769aff169d4a9bdb0ff51dfba85f3b838163d1", optional = true }
+tidal = { git = "https://github.com/kunkun5001/sonora-core", rev = "aa769aff169d4a9bdb0ff51dfba85f3b838163d1", optional = true }
+jellyfin = { git = "https://github.com/kunkun5001/sonora-core", rev = "aa769aff169d4a9bdb0ff51dfba85f3b838163d1", optional = true }
+plex = { git = "https://github.com/kunkun5001/sonora-core", rev = "aa769aff169d4a9bdb0ff51dfba85f3b838163d1", optional = true }
+soundcloud = { git = "https://github.com/kunkun5001/sonora-core", rev = "aa769aff169d4a9bdb0ff51dfba85f3b838163d1", optional = true }
+local = { git = "https://github.com/kunkun5001/sonora-core", rev = "aa769aff169d4a9bdb0ff51dfba85f3b838163d1", optional = true }
+lyric-sources = { git = "https://github.com/kunkun5001/sonora-core", rev = "aa769aff169d4a9bdb0ff51dfba85f3b838163d1", optional = true }

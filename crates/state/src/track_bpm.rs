@@ -29,6 +29,11 @@ const TAP_RESET_SECONDS: f64 = 2.0;
 /// The taps a measurement needs before it names a tempo: three intervals,
 /// so one slipped tap cannot carry the median on its own.
 const MIN_TAPS: usize = 4;
+/// How far a join may bend the incoming track's tempo to meet the
+/// outgoing one's, as a ratio either way. Past a turntable's usual
+/// pitch range the bend is heard as the wrong speed rather than as a
+/// match, so a wider gap joins at the incoming track's own tempo.
+const MAX_TEMPO_BEND: f64 = 0.06;
 
 /// Where a track's tempo came from, as shown beside it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -154,14 +159,35 @@ pub fn rescale(tempo: TrackBpm, factor: f64) -> Option<TrackBpm> {
     })
 }
 
-/// A join plan with its fade counted in bars of the outgoing track, and,
-/// where both phases are known and the pair was not shaped by hand, the
-/// incoming track started a fraction of a beat later so its beats land
-/// on the outgoing track's. The fade rounds to whole bars of four beats,
+/// The speed the incoming track plays at through a join so its beats
+/// land on the outgoing track's: the outgoing tempo over the incoming
+/// one. A tempo counted at half or double time is read that way too —
+/// a 70 BPM track against a 140 BPM one is already matched — and the
+/// reading nearest the incoming track's own tempo wins. A bend wider
+/// than a turntable's pitch range is no bend at all: the incoming
+/// track keeps its own tempo rather than arriving at the wrong speed.
+pub fn tempo_speed(from: TrackBpm, to: TrackBpm) -> f32 {
+    let readings = [1.0, 0.5, 2.0].map(|counted| from.bpm / (to.bpm * counted));
+    let nearest = readings
+        .into_iter()
+        .min_by(|a, b| (a - 1.0).abs().total_cmp(&(b - 1.0).abs()))
+        .unwrap_or(1.0);
+    match (nearest - 1.0).abs() <= MAX_TEMPO_BEND {
+        true => nearest as f32,
+        false => 1.0,
+    }
+}
+
+/// A join plan with its fade counted in bars of the outgoing track, the
+/// incoming track bent to the outgoing one's tempo through the fade
+/// where the two are near enough to meet, and, where both phases are
+/// known and the pair was not shaped by hand, the incoming track
+/// started a fraction of a beat later so its beats land on the
+/// outgoing track's. The fade rounds to whole bars of four beats,
 /// never to nothing while it was something, and never past the longest
 /// fade a pair may take. A hand-shaped pair keeps its edges exactly
-/// where they were put: only its fade's length is rounded, since moving
-/// an edge the listener placed would undo their shaping. Without a
+/// where they were put: its fade's length is rounded and its tempo is
+/// bent, since neither moves an edge the listener placed. Without a
 /// tempo on both sides the plan stands as it was.
 pub fn beat_aligned(
     plan: Transition,
@@ -175,6 +201,11 @@ pub fn beat_aligned(
         return plan;
     };
     let mut plan = plan;
+    // the bend holds only while the fade mixes; a join with no fade has
+    // no span to bend over and takes the incoming track as it stands
+    if !plan.fade.is_zero() {
+        plan.to_speed = tempo_speed(from, to);
+    }
     let fade = plan.fade.as_secs_f64();
     if fade > 0.0 {
         let bar = from.bar_seconds();
@@ -406,6 +437,7 @@ mod tests {
             end_trim: Duration::ZERO,
             from_gain_db: 0.0,
             to_gain_db: 0.0,
+            to_speed: 1.0,
         }
     }
 
@@ -522,6 +554,77 @@ mod tests {
         );
         assert_eq!(aligned.fade, Duration::from_secs(6));
         assert_eq!(aligned.start_offset, Duration::ZERO);
+    }
+
+    #[test]
+    fn the_incoming_tempo_bends_to_meet_the_outgoing_one() {
+        // 126 against 120: a twentieth faster through the fade
+        let aligned = beat_aligned(
+            plan(5.0),
+            Some(tapped(126.0, 0.0)),
+            Some(tapped(120.0, 0.0)),
+            Duration::from_secs(180),
+            Duration::from_secs(180),
+            false,
+        );
+        assert!(
+            (aligned.to_speed - 1.05).abs() < 1e-6,
+            "{}",
+            aligned.to_speed
+        );
+        // and slower the other way round
+        assert!((tempo_speed(tapped(120.0, 0.0), tapped(126.0, 0.0)) - 120.0 / 126.0).abs() < 1e-6);
+        // the same tempo needs no bend
+        assert_eq!(tempo_speed(tapped(120.0, 0.0), tapped(120.0, 0.0)), 1.0);
+    }
+
+    #[test]
+    fn a_bend_past_the_pitch_range_keeps_the_incoming_tempo() {
+        // 140 against 120 is a sixth faster: heard as the wrong speed
+        assert_eq!(tempo_speed(tapped(140.0, 0.0), tapped(120.0, 0.0)), 1.0);
+        // just inside the range still bends, just outside does not
+        assert!(tempo_speed(tapped(127.0, 0.0), tapped(120.0, 0.0)) > 1.0);
+        assert_eq!(tempo_speed(tapped(128.0, 0.0), tapped(120.0, 0.0)), 1.0);
+    }
+
+    #[test]
+    fn half_and_double_time_read_as_already_matched() {
+        // counted at half time against double time, the beats already land
+        assert_eq!(tempo_speed(tapped(140.0, 0.0), tapped(70.0, 0.0)), 1.0);
+        assert_eq!(tempo_speed(tapped(70.0, 0.0), tapped(140.0, 0.0)), 1.0);
+        // near half time bends by the near reading, not the far one
+        let speed = tempo_speed(tapped(142.0, 0.0), tapped(70.0, 0.0));
+        assert!((speed - 142.0 / 140.0).abs() < 1e-6, "{speed}");
+    }
+
+    #[test]
+    fn a_hand_shaped_pair_still_bends_and_a_cut_does_not() {
+        let mut shaped = plan(5.0);
+        shaped.start_offset = Duration::from_secs(30);
+        let aligned = beat_aligned(
+            shaped,
+            Some(tapped(126.0, 0.0)),
+            Some(tapped(120.0, 0.25)),
+            Duration::from_secs(180),
+            Duration::from_secs(180),
+            true,
+        );
+        assert!(
+            (aligned.to_speed - 1.05).abs() < 1e-6,
+            "{}",
+            aligned.to_speed
+        );
+        assert_eq!(aligned.start_offset, Duration::from_secs(30));
+        // no fade, no span to bend over
+        let aligned = beat_aligned(
+            plan(0.0),
+            Some(tapped(126.0, 0.0)),
+            Some(tapped(120.0, 0.0)),
+            Duration::from_secs(180),
+            Duration::from_secs(180),
+            false,
+        );
+        assert_eq!(aligned.to_speed, 1.0);
     }
 
     #[test]

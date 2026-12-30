@@ -66,6 +66,9 @@ impl MixTransition {
             end_trim: seconds(edge(self.end_trim)),
             from_gain_db: self.from_gain_db.clamp(-MAX_GAIN_DB, MAX_GAIN_DB) as f32,
             to_gain_db: self.to_gain_db.clamp(-MAX_GAIN_DB, MAX_GAIN_DB) as f32,
+            // a pair's own setting names no tempo bend; `beat_aligned`
+            // lays one over the plan where both tempos are known
+            to_speed: 1.0,
         }
     }
 
