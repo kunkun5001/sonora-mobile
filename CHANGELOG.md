@@ -86,6 +86,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- On Android, Spotify Connect sees this device again, and other devices
+  show here for playback handoff.
 - On a see-through window, the portrait mini player and bottom tabs keep
   a frosted ground of their own, so the desktop no longer shows straight
   through them past the page scrolling underneath.
