@@ -91,6 +91,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The seek bar answers a finger again: touching it grabs and scrubs,
+  instead of the drag passing it by.
 - On iPhone in a windowed host such as LiveContainer, the tab bar and
   mini player no longer start clipped off the window's bottom.
 - On iPhone, another app taking playback pauses Sonora honestly and one
