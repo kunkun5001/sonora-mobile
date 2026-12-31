@@ -452,10 +452,19 @@ impl FullscreenView {
         // its skip before the player goes away or comes back, since the
         // spring only steps while the player draws.
         self.flush_side_settle(cx);
+        // A scrub spring only steps while its shell draws, so one left
+        // springing as the player closes (or the mini player's, as it
+        // opens) would strand the published scrub: the root would keep
+        // the swap phase off Settled and every cover swipe would be
+        // refused. The move itself is decided by now, so drop it. A
+        // volume drag whose release was never heard strands `held` the
+        // same way, and pullable refuses while it stands.
+        self.pull = None;
+        self.pull_back = None;
+        ShellScrub::clear(cx);
+        self.volume.held = false;
         match shown {
             true => {
-                self.pull = None;
-                self.pull_back = None;
                 self.flip(true);
                 self.hidden = SpringState {
                     position: 0.,

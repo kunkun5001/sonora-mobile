@@ -93,6 +93,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The seek bar answers a finger again: touching it grabs and scrubs,
   instead of the drag passing it by.
+- Sliders on touch screens answer a wider strip around their line, so
+  the seek bar is easier to grab without aiming at the line itself.
+- Swiping the cover to skip keeps working after the player opens and
+  closes, instead of sometimes refusing every swipe until a restart.
 - On iPhone in a windowed host such as LiveContainer, the tab bar and
   mini player no longer start clipped off the window's bottom.
 - On iPhone, another app taking playback pauses Sonora honestly and one
