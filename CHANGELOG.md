@@ -86,15 +86,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- On Quest, the portrait bottom tabs frost over a see-through window
-  again instead of standing as a black square slab: the GPU context
-  now prefers Vulkan, whose renderer draws the backdrop blur that a
-  GL adapter without unaligned buffer bindings skips.
+- On Quest, the portrait bottom tabs stand on the page's foot fade
+  over a see-through window again, the content dissolving into the
+  dark under them, instead of a black square slab or bright artwork
+  showing straight through their labels: the fade keeps its full
+  strength towards the foot there, the tabs take no ground of their
+  own over it, and the GPU context now prefers Vulkan, whose renderer
+  draws the backdrop blur that a GL adapter without unaligned buffer
+  bindings skips.
 - On Android, Spotify Connect sees this device again, and other devices
   show here for playback handoff.
-- On a see-through window, the portrait mini player and bottom tabs keep
-  a frosted ground of their own, so the desktop no longer shows straight
-  through them past the page scrolling underneath.
+- On a see-through window, the portrait mini player keeps a frosted
+  ground of its own, so the desktop no longer shows straight through
+  it past the page scrolling underneath.
 - The members sheet answers taps and scrolls again: the fullscreen
   player's pull no longer claims presses meant for a dialog over it.
 - A tap on the empty room between a bottom sheet's or dialog's rows no

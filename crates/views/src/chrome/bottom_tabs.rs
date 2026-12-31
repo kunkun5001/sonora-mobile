@@ -4,7 +4,7 @@ use gpui::{App, Context, MouseButton, Render, Window, div, px, svg};
 use input::OpenSearch;
 use router::{Destination, LibraryTab, SettingsPage, navigate, trail};
 use state::Sonora;
-use ui::{ActiveTheme as _, Glass as _, Label, Text, blurring, scroll_main_to_top};
+use ui::{ActiveTheme as _, Label, Text, scroll_main_to_top};
 
 /// The portrait phone tab bar: Home, Search, Library and Services along the foot,
 /// under the mini player, over the fade the workspace lays along the page's foot.
@@ -90,14 +90,12 @@ impl Render for BottomTabs {
             .flex_col()
             .flex_none()
             .gap_1()
-            // The tabs stand over the page's foot fade, which only blurs on a
-            // see-through window, so the artwork scrolling under them and the
-            // desktop behind that would both show through sharp. They take the
-            // mini player's ground there, frosted while the blur is on.
-            .when(theme.transparent, |this| match blurring(cx) {
-                true => this.portrait_bar_surface(cx),
-                false => this.bg(theme.popover.opacity(0.9)),
-            })
+            // The tabs take no ground of their own, on a see-through window
+            // either: they stand on the page's foot fade, which darkens
+            // towards the foot at full strength there too, so the content
+            // dissolves under them and their labels read over it. A frosted
+            // ground of their own would stand as a slab with an edge of its
+            // own over that fade instead.
             // Nothing under the tab bar answers a tap meant for a tab.
             .occlude()
             .child(

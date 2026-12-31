@@ -808,7 +808,13 @@ impl Render for Workspace {
                 // page over a fade rising out of the page colour, the way a phone
                 // app's chrome does: no floating cards, the content dissolving
                 // under them. The fade itself answers no pointer, so what shows
-                // through its clear top still scrolls and taps.
+                // through its clear top still scrolls and taps. The fade keeps
+                // the page colour's full strength towards the foot even on a
+                // see-through window, whose page colour is thinned by the window
+                // opacity: scaled by that opacity the fade would all but vanish
+                // under the tabs, leaving bright artwork sharp behind their
+                // labels instead of dissolving into the dark the way it does at
+                // full opacity.
                 true => this.child(
                     div()
                         .absolute()
@@ -829,7 +835,9 @@ impl Render for Workspace {
                                 .children((0..PORTRAIT_FADE_PIECES).map(|piece| {
                                     let ramp = |at: usize| {
                                         let share = at as f32 / PORTRAIT_FADE_PIECES as f32;
-                                        theme.background.opacity(share * share)
+                                        let mut ground = theme.background;
+                                        ground.a = share * share;
+                                        ground
                                     };
                                     div().flex_1().w_full().bg(linear_gradient(
                                         180.,
@@ -851,8 +859,8 @@ impl Render for Workspace {
                                     div()
                                         // Only while folding: at rest the tabs
                                         // carry no element opacity at all, so
-                                        // their backdrop blur mixes at full
-                                        // strength like the mini player's.
+                                        // they stand on the fade at full
+                                        // strength.
                                         .when(away > 0., |this| this.opacity(1. - away))
                                         .when(away >= 1., |this| this.invisible())
                                         .child(self.bottom_tabs.clone()),
