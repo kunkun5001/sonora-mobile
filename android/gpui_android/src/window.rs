@@ -167,7 +167,8 @@ impl AndroidWindow {
         // created the SurfaceView's surface. Create the device and atlas now, with the display
         // handle that the real surface will use later.
         let gpu_context = Rc::new(RefCell::new(None));
-        let atlas = match WgpuContext::new_headless_with_display(Box::new(AndroidDisplaySource)) {
+        let atlas = match WgpuContext::new_headless_with_display(|| Box::new(AndroidDisplaySource))
+        {
             Ok(context) => {
                 let atlas = Rc::new(WgpuAtlas::from_context(&context));
                 *gpu_context.borrow_mut() = Some(context);
@@ -341,8 +342,15 @@ impl AndroidWindow {
         };
         match result {
             Ok(renderer) => {
+                let (backend, texture_instance_data) = self
+                    .gpu_context
+                    .borrow()
+                    .as_ref()
+                    .map(|context| (context.backend(), context.uses_texture_instance_data()))
+                    .unzip();
                 log::info!(
-                    "initialized Android renderer at {}x{}",
+                    "initialized Android renderer at {}x{} backend={backend:?} \
+                     texture_instance_data={texture_instance_data:?}",
                     self.surface.size().width.0,
                     self.surface.size().height.0
                 );

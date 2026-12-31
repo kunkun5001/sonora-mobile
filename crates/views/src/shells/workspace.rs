@@ -849,7 +849,11 @@ impl Render for Workspace {
                                 .child(player_bar)
                                 .child(
                                     div()
-                                        .opacity(1. - away)
+                                        // Only while folding: at rest the tabs
+                                        // carry no element opacity at all, so
+                                        // their backdrop blur mixes at full
+                                        // strength like the mini player's.
+                                        .when(away > 0., |this| this.opacity(1. - away))
                                         .when(away >= 1., |this| this.invisible())
                                         .child(self.bottom_tabs.clone()),
                                 ),

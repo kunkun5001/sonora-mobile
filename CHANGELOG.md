@@ -86,6 +86,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- On Quest, the portrait bottom tabs frost over a see-through window
+  again instead of standing as a black square slab: the GPU context
+  now prefers Vulkan, whose renderer draws the backdrop blur that a
+  GL adapter without unaligned buffer bindings skips.
 - On Android, Spotify Connect sees this device again, and other devices
   show here for playback handoff.
 - On a see-through window, the portrait mini player and bottom tabs keep
