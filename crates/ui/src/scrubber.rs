@@ -15,15 +15,18 @@ use gpui::{
 
 const TRACK: f32 = 0.5;
 // Touch needs a bigger target than a mouse: a 24px hit strip and 12px thumb
-// are hard to grab with a finger, and the drag then never starts. On Android
-// the hit strip is 40px and the thumb 20px (at the usual 8px pad); a tap
-// anywhere on the strip already jumps the value there, and the drag captures.
+// are hard to grab with a finger, and the drag then never starts. On touch
+// platforms the hit strip is 44px and the thumb 20px (at the usual 8px pad),
+// matching the usual 44pt minimum touch target; a tap anywhere on the strip
+// already jumps the value there, and the drag captures. The strip is the
+// element's own height, so only the target grows: the drawn track stays as
+// thin as it was, centred in the strip.
 #[cfg(any(target_os = "android", target_os = "ios"))]
 const THUMB: f32 = 2.5;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 const THUMB: f32 = 1.5;
 #[cfg(any(target_os = "android", target_os = "ios"))]
-const HIT: f32 = 5.;
+const HIT: f32 = 5.5;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 const HIT: f32 = 3.;
 const BUBBLE: f32 = 7.;

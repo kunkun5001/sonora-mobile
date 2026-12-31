@@ -102,7 +102,7 @@ const EDGE: Pixels = px(1.);
 /// How tall the seek bar's hit area stands, in pads, as `ui::Scrubber` lays it out. Its line
 /// sits in the middle of it. Touch gets a taller strip than a mouse.
 #[cfg(any(target_os = "android", target_os = "ios"))]
-const SEEK_HIT: f32 = 5.;
+const SEEK_HIT: f32 = 5.5;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 const SEEK_HIT: f32 = 3.;
 /// The hit strip a mouse gets, in pads: the classic column is laid out to this, and a taller
