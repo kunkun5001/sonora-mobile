@@ -146,9 +146,15 @@ impl ShellScrub {
         }
     }
 
-    /// Ends the scrub, whichever way the finger decided.
+    /// Ends the scrub, whichever way the finger decided. Clearing one
+    /// that already ended does nothing: the gesture that committed the
+    /// move clears it before dispatching the toggle, and the player
+    /// being shown or hidden clears it again, and `remove_global`
+    /// panics on a global that is not there.
     pub(crate) fn clear(cx: &mut App) {
-        cx.remove_global::<Self>();
+        if cx.try_global::<Self>().is_some() {
+            cx.remove_global::<Self>();
+        }
     }
 
     /// How open the scrub stands, when one is under way.
