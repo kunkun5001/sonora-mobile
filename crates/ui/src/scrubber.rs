@@ -597,6 +597,7 @@ impl RenderOnce for Scrubber {
         let touch_hitbox: Rc<RefCell<Option<Hitbox>>> = Rc::default();
         let touch_claimed = touch_claimed.clone();
         let touch_state = state.clone();
+        let touch_grab = on_grab.clone();
         let touch_move = on_move.clone();
         let touch_release = on_release.clone();
 
@@ -868,6 +869,7 @@ impl RenderOnce for Scrubber {
             let hitbox = touch_hitbox.clone();
             let claimed = touch_claimed.clone();
             let state = touch_state.clone();
+            let on_grab = touch_grab.clone();
             let on_move = touch_move.clone();
             let on_release = touch_release.clone();
             window.on_mouse_event(move |event: &TouchDragEvent, phase, window, cx| {
@@ -907,12 +909,30 @@ impl RenderOnce for Scrubber {
                 }
                 window.prevent_default();
                 match event.phase {
-                    TouchPhase::Started | TouchPhase::Moved => {
+                    TouchPhase::Started => {
+                        // The mouse path presses and grabs before its first
+                        // move; an owner that only moves a held bar (the
+                        // seek bar's grasp) hears nothing without the grab.
+                        let target = at(&state, event.position);
+                        state.grip.press(target, cx);
+                        cx.notify(view);
+                        if let Some(handler) = on_grab.as_ref() {
+                            handler(window, cx);
+                        }
                         if let Some(handler) = on_move.as_ref() {
-                            handler(&at(&state, event.position), window, cx);
+                            handler(&target, window, cx);
+                        }
+                    }
+                    TouchPhase::Moved => {
+                        let target = at(&state, event.position);
+                        state.grip.drag(target, cx);
+                        if let Some(handler) = on_move.as_ref() {
+                            handler(&target, window, cx);
                         }
                     }
                     TouchPhase::Ended | TouchPhase::Cancelled => {
+                        state.grip.release();
+                        cx.notify(view);
                         if let Some(handler) = on_release.as_ref() {
                             handler(
                                 &MouseUpEvent {

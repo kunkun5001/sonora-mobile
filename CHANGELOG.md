@@ -86,6 +86,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- On Android and Quest, dragging the seek bar moves the song again:
+  a touch drag now takes hold of the bar before it moves, the way a
+  mouse press already did, instead of only a tap jumping there.
 - On Quest, the portrait bottom tabs stand on the page's foot fade
   over a see-through window again, the content dissolving into the
   dark under them, instead of a black square slab or bright artwork
